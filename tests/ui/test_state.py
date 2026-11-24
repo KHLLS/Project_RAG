@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from prompts import chef
-from rag.answer import Answer
+from rag.answer import Answer, Source
 from ui import components
 from ui import state as chat
 
@@ -637,3 +637,49 @@ def test_clear_context_after_a_guardrail_leaves_nothing_for_retry_to_rearm():
 
     assert state.request is None
     assert chat.retry(state) is False
+
+
+# --- Reviewer round 3: Hapus deletes the old recipe, not a new recipe's context ---
+
+
+def test_clear_context_during_a_new_recipe_error_lets_the_retry_set_its_own_context():
+    """A pending request that carried no id has nothing of the deleted recipe to lose.
+
+    `sapi:7` -> "resep ayam goreng" (request carries no id) -> error -> Hapus ->
+    Coba lagi -> a pass answer naming `ayam:3` must be written back: card title
+    stored, context bar back on screen, and the next question rides on chicken.
+    """
+    ayam = Source(
+        recipe_id="ayam:3",
+        title="Ayam Goreng",
+        source_url="https://cookpad.com/id/resep/3",
+        loves=9,
+    )
+    recorder = Recorder(
+        pass_answer(),
+        Answer("gagal", (), "error", None),
+        Answer("Siap, Kak. Ini ayam goreng.", (ayam,), "pass", "ayam:3"),
+    )
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, recorder)
+    chat.begin(state, "resep ayam goreng")
+    assert state.request == chat.Request("resep ayam goreng", None)
+
+    chat.resolve(state, recorder)
+    assert state.status == chat.STATUS_ERROR
+
+    chat.clear_context(state)
+    # Nothing old to cancel: this turn never carried the deleted id.
+    assert state.request is not None
+    assert state.request.context_cancelled is False
+
+    assert chat.retry(state) is True
+    chat.resolve(state, recorder)
+
+    assert recorder.calls[-1] == ("resep ayam goreng", None)
+    assert state.messages[-1].kind == chat.KIND_RECIPE
+    assert state.messages[-1].title == "Ayam Goreng"
+    assert state.last_recipe_id == "ayam:3"
+    assert state.last_recipe_title == "Ayam Goreng"
+    assert chat.context_bar_visible(state) is True

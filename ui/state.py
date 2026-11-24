@@ -185,12 +185,24 @@ def clear_context(state: ChatState) -> None:
     clearing it, so a failed follow-up still holds `(prompt, old_id)`. Hapus must
     therefore cancel whatever is pending, not only while `STATUS_LOADING`, or
     "Coba lagi" would send the deleted id and restore the bar.
+
+    Reviewer round 3: cancellation is about the *old* recipe only. A request that
+    already carried no id (`last_recipe_id is None`) never held the deleted
+    recipe, so Hapus must leave it uncancelled — the retry may still name a new
+    dish and take its place. Hapus removes the old context; it does not forbid a
+    new recipe from setting its own.
     """
     state.last_recipe_id = None
     state.last_recipe_title = None
     if state.request is not None:
+        cancelled = (
+            state.request.last_recipe_id is not None
+            or state.request.context_cancelled
+        )
         state.request = replace(
-            state.request, last_recipe_id=None, context_cancelled=True
+            state.request,
+            last_recipe_id=None,
+            context_cancelled=cancelled,
         )
 
 
