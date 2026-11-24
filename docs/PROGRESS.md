@@ -72,12 +72,18 @@
 - Smoke test nyata memakai Kenari: guardrail input lolos, retrieval + chat jalan, pertanyaan lanjutan dengan `last_recipe_id` tetap menjawab, jailbreak menghasilkan jawaban standar. Satu query rendang kena `REVIEW` pada guardrail output; ini tercatat, bukan disembunyikan.
 - Evaluasi pertama: 24 judul held-out, relevansi didefinisikan sebagai `Jaccard >= 0,5` pada token judul ternormalisasi. Hit-rate@5 hanya **0,167** (4/24) dan 0/24 query mengembalikan tiga resep relevan. Target spec 0,70 belum tercapai; lead membuka `OPEN-7` dan meminta `pm` memutuskan apakah hybrid lexical+vektor, reranker, atau query-rewriting masuk sprint. DeepEval faithfulness belum dijalankan.
 
+## 24 Nov 2026 — reviewer menutup dengan ship
+
+- Reviewer putaran ketiga menutup dengan `Verdict: ship` (session `@session:reviewer/local-bb6b8586fcf110e5def528d4190daa43a877c65247811cb8e57bb36f86dd42e2`). Celah `last_recipe_id` tertutup karena `ensure_embedded` berjalan sebelum percabangan, fallback id hilang juga kena gate, dan tidak ada pemanggil produksi yang bypass.
+- Probe database dianggap melengkapi tes regresi, bukan menggantinya. Tes tekstual tetap dipertahankan; kombinasi 136 passed dan probe langsung cukup untuk rilis ini.
+- Satu catatan reviewer: masih ada jendela teoretis bila load atau embed berjalan bersamaan dengan server, karena baris NULL bisa masuk setelah `count_pending` sebelum `_search`. Ini bukan alur deploy saat ini, jadi tidak diperbaiki sekarang. Pantau bila reload tanpa downtime dipakai.
+- Proses embed dilaporkan `EXIT=0` dengan baris akhir `embed: selesai, 29610 chunk ditulis`. Ini mengunci angka yang sebelumnya hanya terlihat dari query database.
+
 ## Langkah berikutnya
 
 1. `pm` memutuskan `OPEN-7`: hybrid lexical+vektor (usulan lead), reranker, atau query-rewriting masuk sprint, atau target recall diturunkan dengan alasan tertulis.
-2. Reviewer putaran ketiga menutup `Verdict: fix dulu` sebelum langkah lanjutan dianggap selesai.
-3. Jika hybrid disetujui: lane `ai-eng` mengubah retrieval, lane `data` menambah indeks tekstual yang diperlukan; lead menjalankan ulang 136 tes dan 25 query evaluasi.
-4. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel belum berjalan; butuh keputusan `pm` untuk menambah paket dan waktu.
-5. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
+2. Jika hybrid disetujui: lane `ai-eng` mengubah retrieval, lane `data` menambah indeks tekstual yang diperlukan; lead menjalankan ulang 136 tes dan 25 query evaluasi.
+3. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel belum berjalan; butuh keputusan `pm` untuk menambah paket dan waktu.
+4. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
 
 Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah `OPEN-1`, `OPEN-3`, dan `OPEN-7`.
