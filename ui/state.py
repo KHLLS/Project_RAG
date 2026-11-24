@@ -179,14 +179,16 @@ def context_bar_visible(state: ChatState) -> bool:
 def clear_context(state: ChatState) -> None:
     """Forget the recipe under discussion; the thread stays readable.
 
-    A19 (reviewer finding 5): when the turn is still loading, the queued request
-    carries the old id and `_apply` would write it straight back. Mark the
-    request cancelled and drop its id so `resolve()` sends `None` and the answer
-    cannot restore a context the user just deleted.
+    A19 (reviewer finding 5): a queued request carries the old id and `_apply`
+    would write it straight back, so mark it cancelled and drop its id. The
+    request outlives the loading status: `_apply`'s error branch returns before
+    clearing it, so a failed follow-up still holds `(prompt, old_id)`. Hapus must
+    therefore cancel whatever is pending, not only while `STATUS_LOADING`, or
+    "Coba lagi" would send the deleted id and restore the bar.
     """
     state.last_recipe_id = None
     state.last_recipe_title = None
-    if state.status == STATUS_LOADING and state.request is not None:
+    if state.request is not None:
         state.request = replace(
             state.request, last_recipe_id=None, context_cancelled=True
         )

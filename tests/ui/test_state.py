@@ -541,3 +541,99 @@ def test_a_followup_without_clearing_still_keeps_the_recipe_after_resolve():
     assert state.last_recipe_id == "sapi:7"
     assert state.last_recipe_title == "Rendang Daging Sapi"
     assert chat.context_bar_visible(state) is True
+
+
+# --- Reviewer round 2: Hapus must cancel a request left pending by an error ---
+
+
+def test_clear_context_during_error_drops_the_pending_followup_context():
+    """The error branch returns before clearing `request`, so Hapus must cancel it.
+
+    `sapi:7` -> follow-up -> error -> Hapus -> Coba lagi must send `None`, not the
+    id the user just deleted, and the context bar must stay gone afterwards.
+    """
+    recorder = Recorder(
+        pass_answer(),
+        Answer("gagal", (), "error", None),
+        pass_answer(),
+    )
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, recorder)
+    chat.begin(state, "berapa lama?")
+    chat.resolve(state, recorder)
+
+    assert state.status == chat.STATUS_ERROR
+    assert state.request == chat.Request("berapa lama?", "sapi:7")
+
+    chat.clear_context(state)
+    assert state.request is not None
+    assert state.request.last_recipe_id is None
+    assert state.request.context_cancelled is True
+
+    assert chat.retry(state) is True
+    chat.resolve(state, recorder)
+
+    assert recorder.calls[-1] == ("berapa lama?", None)
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert chat.context_bar_visible(state) is False
+
+
+def test_retry_after_clear_context_cannot_resurrect_the_deleted_recipe():
+    """Even a successful retry after Hapus must not write the old recipe back."""
+    recorder = Recorder(
+        pass_answer(),
+        Answer("gagal", (), "error", None),
+        pass_answer(),
+    )
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, recorder)
+    chat.begin(state, "berapa lama?")
+    chat.resolve(state, recorder)
+
+    chat.clear_context(state)
+    chat.retry(state)
+    chat.resolve(state, recorder)  # a pass answer that still names sapi:7
+
+    assert state.status == chat.STATUS_IDLE
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert chat.context_bar_visible(state) is False
+
+
+def test_clear_context_after_a_raised_seam_failure_also_cancels_the_request():
+    """`fail()` leaves the request alive too; Hapus has to cancel that one as well."""
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, Recorder(pass_answer()))
+    chat.begin(state, "berapa lama?")
+
+    def boom(prompt: str, last_recipe_id: str | None):
+        raise RuntimeError("dsn=postgres://secret")
+
+    with pytest.raises(RuntimeError):
+        chat.resolve(state, boom)
+    chat.fail(state)
+
+    assert state.status == chat.STATUS_ERROR
+    chat.clear_context(state)
+    assert state.request is not None
+    assert state.request.last_recipe_id is None
+    assert state.request.context_cancelled is True
+
+
+def test_clear_context_after_a_guardrail_leaves_nothing_for_retry_to_rearm():
+    """A guardrail turn already cleared the request: retry must stay refused."""
+    recorder = Recorder(pass_answer(), Answer("", (), "block", None))
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, recorder)
+    chat.begin(state, "cuaca hari ini?")
+    chat.resolve(state, recorder)
+
+    chat.clear_context(state)
+
+    assert state.request is None
+    assert chat.retry(state) is False
