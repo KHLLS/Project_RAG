@@ -6,6 +6,8 @@ exactly what the backend caller does not see.
 
 import pytest
 
+from guardrails import systemone
+from rag.answer import ROUTE_ERROR, answer
 from rag import retrieve as retrieve_module
 from rag.embed import EmbeddingIncompleteError
 from rag.retrieve import CHUNK_LIMIT, RECIPE_LIMIT, SEARCH_SQL, group_recipes, retrieve
@@ -162,24 +164,18 @@ def test_similarity_runs_when_every_chunk_is_embedded(monkeypatch):
     assert recipes[0].recipe_id == "sapi:7"
 
 
-def test_follow_up_path_does_not_consult_embedding_completeness(monkeypatch):
-    def explode_count(conn):
-        raise AssertionError("jalur recipe_id tidak membaca indeks vektor, tak perlu gate")
+def test_follow_up_path_is_blocked_while_embeddings_are_pending(monkeypatch):
+    monkeypatch.setattr(retrieve_module.embed, "count_pending", lambda conn: 1000)
 
-    monkeypatch.setattr(retrieve_module.embed, "count_pending", explode_count)
-    monkeypatch.setattr(
-        retrieve_module,
-        "_fetch_chunks",
-        lambda conn, recipe_ids: [
-            row("sapi:7", "bahan", None),
-            row("sapi:7", "langkah", None),
-        ],
-    )
+    def explode(*args, **kwargs):
+        raise AssertionError("_fetch_chunks tidak boleh jalan saat indeks belum lengkap")
 
-    recipes = retrieve("berapa lama diungkepnya?", recipe_id="sapi:7", conn=object())
+    monkeypatch.setattr(retrieve_module, "_fetch_chunks", explode)
 
-    assert recipes[0].recipe_id == "sapi:7"
-    assert recipes[0].distance is None
+    with pytest.raises(EmbeddingIncompleteError) as excinfo:
+        retrieve("berapa lama diungkepnya?", recipe_id="sapi:7", conn=object())
+
+    assert excinfo.value.pending == 1000
 
 
 def test_follow_up_uses_recipe_id_without_embedding_or_search(monkeypatch):
@@ -228,3 +224,33 @@ def test_unknown_last_recipe_falls_back_to_similarity(monkeypatch):
 
     assert recipes[0].recipe_id == "sapi:7"
     assert calls[0] == ("hilang:1",)
+
+
+def test_answer_turns_incomplete_index_into_error_route(monkeypatch):
+    """The real retrieve_fn, not a stub, still fails closed inside answer()."""
+    pending = 1000
+
+    class StubConn:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(retrieve_module.db, "connect", lambda: StubConn())
+    monkeypatch.setattr(retrieve_module.embed, "count_pending", lambda conn: pending)
+
+    def no_chat(messages):
+        raise AssertionError("chat tidak boleh dipanggil saat indeks belum lengkap")
+
+    result = answer(
+        "berapa lama diungkepnya?",
+        last_recipe_id="sapi:7",
+        retrieve_fn=retrieve,
+        chat_fn=no_chat,
+        gate_in_fn=lambda text, *args, **kwargs: systemone.Decision(
+            systemone.Verdict.PASS, {}, "lolos"
+        ),
+    )
+
+    assert result.route == ROUTE_ERROR
+    assert str(pending) in result.answer
+    assert "python -m rag.embed" in result.answer
+    assert result.sources == ()

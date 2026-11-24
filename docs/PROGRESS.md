@@ -58,6 +58,13 @@
 - State yang diuji: kosong, memuat, penuh, guardrail, nol hasil, error+retry, lanjutan dengan `last_recipe_id`, hapus konteks. `answer()` dipanggil sekali per giliran lewat antrean `ui.state.begin/resolve`.
 - Sisa beda mockup yang diterima: sidebar mobile jadi drawer 44 px dan bar konteks ikut scroll halaman. Tidak ada blocker untuk apply migrasi 002.
 
+## 24 Nov 2026 — reviewer putaran kedua dan bukti database
+
+- Reviewer tetap `Verdict: fix dulu` untuk dua hal, bukan DDL: jalur `recipe_id` masih lolos dari gate, dan bukti "90 passed" baru berupa tes teks; rollback dan `count_pending` belum diuji pada database nyata.
+- `NEEDS: ai-eng` ditutup: `embed.ensure_embedded(conn)` naik ke pintu masuk `retrieve()`, sebelum percabangan `recipe_id`. Kedua jalur kini fail-closed. Tes dibalik dan ditambah; lead menjalankan ulang `pytest -q` → **136 passed**.
+- `NEEDS: lead` ditutup dengan probe langsung ke `nlp-pgvector`: sisipkan satu baris `embedding IS NULL`, `embed.count_pending` mengembalikan **1**, `ensure_embedded` melempar dengan pending **1**, rollback ditolak `exit 3` dengan pesan bahwa 1 chunk masih tanpa embedding, kolom tetap `YES`, baris probe dihapus, tabel kembali **0 baris**. Migrasi 002 sudah di-apply: `is_nullable` berubah `NO` → `YES`.
+- Keputusan lead: bootstrap DSN untuk probe dibangun dari variabel container tanpa pernah menampilkan nilai kata sandi. Skrip probe ada di scratch, tidak masuk repo.
+
 ## Langkah berikutnya
 
 1. Lane `data`: `ingest/load.py` masuk akun; lead review diff lalu menjalankan load ke `nlp-pgvector` (target 14.805 baris / 29.610 chunk, 0 held-out bocor).
