@@ -65,11 +65,19 @@
 - `NEEDS: lead` ditutup dengan probe langsung ke `nlp-pgvector`: sisipkan satu baris `embedding IS NULL`, `embed.count_pending` mengembalikan **1**, `ensure_embedded` melempar dengan pending **1**, rollback ditolak `exit 3` dengan pesan bahwa 1 chunk masih tanpa embedding, kolom tetap `YES`, baris probe dihapus, tabel kembali **0 baris**. Migrasi 002 sudah di-apply: `is_nullable` berubah `NO` → `YES`.
 - Keputusan lead: bootstrap DSN untuk probe dibangun dari variabel container tanpa pernah menampilkan nilai kata sandi. Skrip probe ada di scratch, tidak masuk repo.
 
+## 24 Nov 2026 — data terisi dan evaluasi pertama
+
+- Loader menjalankan `ingest.load`: **29.610 baris baru**, 0 duplikat dilewati. Database: 14.805 `recipe_id`, 29.610 embedding, 0 NULL, semua `vector_dims = 384`, 0 judul held-out bocor (629 judul held-out ternormalisasi vs judul di tabel: 0 irisan).
+- Embed selesai: `python -m rag.embed` menulis **29.610 chunk** dengan model multilingual 384 dimensi. `count_pending` kini 0, sehingga gate retrieval terbuka.
+- Smoke test nyata memakai Kenari: guardrail input lolos, retrieval + chat jalan, pertanyaan lanjutan dengan `last_recipe_id` tetap menjawab, jailbreak menghasilkan jawaban standar. Satu query rendang kena `REVIEW` pada guardrail output; ini tercatat, bukan disembunyikan.
+- Evaluasi pertama: 24 judul held-out, relevansi didefinisikan sebagai `Jaccard >= 0,5` pada token judul ternormalisasi. Hit-rate@5 hanya **0,167** (4/24) dan 0/24 query mengembalikan tiga resep relevan. Target spec 0,70 belum tercapai; lead membuka `OPEN-7` dan meminta `pm` memutuskan apakah hybrid lexical+vektor, reranker, atau query-rewriting masuk sprint. DeepEval faithfulness belum dijalankan.
+
 ## Langkah berikutnya
 
-1. Lane `data`: `ingest/load.py` masuk akun; lead review diff lalu menjalankan load ke `nlp-pgvector` (target 14.805 baris / 29.610 chunk, 0 held-out bocor).
-2. Lead menjalankan `python -m rag.embed` dengan `PG_DSN` lalu smoke retrieval nyata; verifikasi recall@5 memakai 25 query held-out.
-3. Lane `frontend`: Streamlit sesuai mockup taste; lead verifikasi render berdampingan dengan `preview-taste-*`.
-4. Reviewer memberi verdict sebelum commit/merge; manusia yang merge ke `main`.
+1. `pm` memutuskan `OPEN-7`: hybrid lexical+vektor (usulan lead), reranker, atau query-rewriting masuk sprint, atau target recall diturunkan dengan alasan tertulis.
+2. Reviewer putaran ketiga menutup `Verdict: fix dulu` sebelum langkah lanjutan dianggap selesai.
+3. Jika hybrid disetujui: lane `ai-eng` mengubah retrieval, lane `data` menambah indeks tekstual yang diperlukan; lead menjalankan ulang 136 tes dan 25 query evaluasi.
+4. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel belum berjalan; butuh keputusan `pm` untuk menambah paket dan waktu.
+5. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
 
-Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah keputusan `OPEN-1` dan `OPEN-3`.
+Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah `OPEN-1`, `OPEN-3`, dan `OPEN-7`.
