@@ -8,10 +8,19 @@
 - Belum ada kode aplikasi, test, atau lane OpenCode yang di-dispatch.
 - Belum ada `Verdict: ship`; lead tidak merge dan tidak push.
 
+## 24 Nov 2026 — lane `data` selesai
+
+- Commit `4961d95` — `feat(data): chunk contract, held-out split and pgvector schema`. Isi: migrasi `chunks` + rollback, `ingest/chunk.py`, sembilan tes, `.gitignore`, `requirements.txt`. Sprint dan spec ikut diselaraskan `pm`/lead.
+- Verifikasi lead memakai `.venv` proyek: `9 passed`; 15.641 baris; 836 held-out; 14.805 baris ter-index → 29.610 chunk, 29.610 pasangan (`recipe_id`, `chunk_type`) unik; 0 judul held-out bocor; 0 `source_url` kosong; 0 konten melebihi 128 token memakai stub hitung kata; 0 konten tanpa prefiks judul.
+- 1.503 chunk dipangkas ekornya dan ditandai `truncated` (A17). Dampaknya belum diuji lewat recall@5 karena pgvector belum aktif.
+- Angka yang dipakai adalah hasil hitung lead di atas, bukan angka sementara di log lane.
+- NEEDS: owner container pgvector aktif + DSN lewat environment; kunci OpenRouter untuk langkah berikutnya.
+
 ## Langkah berikutnya
 
-1. Lane `data`: skema `chunks` (`vector(384)`, cosine + HNSW) + ingest 8 CSV + held-out 5% per grup judul.
-2. Lead verifikasi diff + angka, lalu minta `reviewer` memberi verdict.
-3. Lane `ai-eng`/`backend` mengikuti setelah kontrak ingest stabil. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
+1. `reviewer`: verdict atas diff `4961d95`, lalu lead menanggapi temuan bila ada.
+2. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector setelah DSN tersedia; selaraskan dengan kontrak `chunks`.
+3. Lane `ai-eng`: retrieval + `answer()` setelah tabel terisi; lead verifikasi angka recall/faithfulness.
+4. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
 
 Prasyarat pemilik yang masih terbuka: container pgvector + DSN, kunci OpenRouter.
