@@ -1,0 +1,51 @@
+# RAG Chef Resep Rumahan Indonesia
+
+Prototype chatbot RAG untuk resep masakan rumahan Indonesia. Judul riset: **Implementing RAG with LangChain and pgvector for Indonesian Home Cooking Recipes**.
+
+Status: **designed** — scope `pm` dan desain `uiux` sudah terisi, kode aplikasi belum ditulis. Lihat `docs/specs/rag-chef-resep-indonesia.md` sebagai satu-satunya sumber kebenaran.
+
+## Data
+
+Sumber: Kaggle `canggih/indonesian-food-recipes` (Cookpad, 23 Feb 2018). Delapan CSV ada di `data/raw/` dan sengaja **tidak** dimasukkan ke git: 15.641 baris, 13 MB, bisa diunduh ulang.
+
+Fakta terukur 24 Nov 2026:
+
+- Header: `Title,Ingredients,Steps,Loves,URL`
+- Nol baris dengan kolom utama kosong
+- 1.547 judul berulang (maksimal 87 baris per judul) — held-out 5% wajib dipisah per grup judul ternormalisasi, bukan per baris
+- `Loves` dan `URL` hanya metadata sitasi, bukan sinyal ranking
+
+Unduh ulang (butuh kredensial Kaggle pemilik; jangan menempelkan kunci di chat atau repo):
+
+```bash
+uvx kaggle datasets download -d canggih/indonesian-food-recipes \
+  -p "C:/Users/kahli/Workspace/apps/Project_NLP/data/raw" --unzip
+```
+
+Endpoint HTTP langsung `https://www.kaggle.com/api/v1/datasets/download/...` mengembalikan 404; jalur yang berhasil adalah Kaggle CLI di atas.
+
+## Stack yang disepakati
+
+Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
+
+| Lapisan | Pilihan |
+|---|---|
+| Orkestrasi | LangChain (Python) |
+| Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 dim, L2, 128 token |
+| Vector store | PostgreSQL + pgvector, cosine, HNSW |
+| LLM koki | `openai/gpt-4o-mini` lewat OpenRouter (`OPEN-1`) |
+| Guardrail | System One / Jev lewat OpenRouter, `typesafe-sdk` (`OPEN-2`, `OPEN-3`) |
+| UI | Streamlit (belum ditulis; menunggu sprint 2) |
+| Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |
+| Data prep | Python stdlib `csv` + Kaggle CLI |
+
+## Gerbang
+
+1. `pm` mengisi scope → `scoped` (sudah).
+2. `uiux` menghasilkan design doc + mockup HTML → `designed` (sudah).
+3. Lane OpenCode mengerjakan kode; lead membaca diff dan menjalankan verifikasi.
+4. `reviewer` memberi `Verdict: ship`; manusia yang merge. Lead tidak merge dan tidak push.
+
+UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
+
+Prasyarat lingkungan yang masih dibutuhkan pemilik: container pgvector aktif + DSN, dan kunci OpenRouter di environment. Operasi container bukan urusan lead.
