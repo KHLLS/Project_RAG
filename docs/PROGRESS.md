@@ -253,3 +253,10 @@ Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
 - Lane `ai-eng` mengganti pencocokan persis dengan tokenisasi kata inti tanpa regex/daftar masakan, memindahkan cabang klarifikasi ke sebelum gate input, dan memotong gema ke 120 karakter sebelum batas 30 kata. Lane `frontend` menambah `turn_clarify` supaya bilah disembunyikan tanpa `clear_context`; lanjutan setelah klarifikasi tetap memakai `sapi:7`.
 - Verifikasi lead: `pytest -q` → **318 passed in 3.81s**, `compileall` → `COMPILEALL_OK`. Perubahan masuk commit `3355b26` (`fix(persona): broaden pick clarification and preserve recipe context`), 10 berkas.
 - Reviewer putaran ketiga belum dijalankan untuk `3355b26`.
+
+### Reviewer persona putaran ketiga — ship
+
+- Reviewer `local-71c83700bddf31efdc4de224f0fba75f7b5ba3dae09e400a1d8abfd932297f00`: **Verdict: ship**. Lima temuan putaran kedua ditutup dengan bukti baris; reviewer tidak menjalankan pytest dan secara eksplisit memakai angka `318 passed` dari verifikasi lead. Catatan kuota subagent dicatat apa adanya.
+- Dua saran non-blocker: kalimat persona lama di Problem spec induk dan pengulangan tiga frozenset di `rag/answer.py`. Lead menutup yang pertama untuk konsistensi narasi; yang kedua dicatat sebagai perbaikan opsional, bukan syarat ship.
+- Spec persona dinaikkan ke `approved` dan sprint W49 mengikuti. Lead tidak merge atau push; manusia pemilik repo yang melakukan itu.
+- QA demo langsung 25 Nov: persona "Asisten Resep" tanpa "Kak"; chip "Bantu saya pilih resep" menghasilkan empat butir tanpa kartu/bilah; setelah itu "berapa lama diungkepnya?" menampilkan bilah "Rendang daging sapi" lagi dan menjawab dari konteks lama. Health `200`, port 8501 `LISTENING`.

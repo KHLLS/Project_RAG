@@ -19,7 +19,7 @@ Seam utama yang diuji: `answer(pertanyaan, riwayat) -> Jawaban`. Seam pengukuran
 
 ## Problem
 
-Orang punya 15.641 resep rumahan Indonesia dari Cookpad dalam delapan file CSV per kategori, dengan kolom `Title`, `Ingredients`, `Steps`, `Loves`, dan `URL`. Isinya berantakan (typo, emoji, `--` sebagai pemisah item), dan tidak bisa dicari dengan bahasa sehari-hari. Pencarian kata kunci gagal kalau orang bertanya "masak apa yang cepat" atau "gimana bikin rendang empuk". Mereka butuh asisten yang menjawab seperti koki rumahan, tapi tidak mengarang bahan atau langkah.
+Orang punya 15.641 resep rumahan Indonesia dari Cookpad dalam delapan file CSV per kategori, dengan kolom `Title`, `Ingredients`, `Steps`, `Loves`, dan `URL`. Isinya berantakan (typo, emoji, `--` sebagai pemisah item), dan tidak bisa dicari dengan bahasa sehari-hari. Pencarian kata kunci gagal kalau orang bertanya "masak apa yang cepat" atau "gimana bikin rendang empuk". Mereka butuh "Asisten Resep" yang menjawab secara profesional, tapi tidak mengarang bahan atau langkah; persona awal "Chef Rumahan" adalah riwayat yang sudah diganti.
 
 ## Solution
 
