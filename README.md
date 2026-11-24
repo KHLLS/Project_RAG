@@ -33,7 +33,7 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 | Orkestrasi | LangChain (Python) |
 | Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 dim, L2, 128 token |
 | Vector store | PostgreSQL + pgvector, cosine, HNSW |
-| LLM koki | route `kenari-free` lewat Kenari chat completions (`OPEN-1`) |
+| LLM koki | model `deepseek-v4-1-flash` lewat Kenari chat completions (`OPEN-1`) |
 | Guardrail | System One `clef:free` lewat Kenari (`OPEN-2`, `OPEN-3`) |
 | UI | Streamlit (belum ditulis; menunggu sprint 2) |
 | Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |

@@ -44,12 +44,12 @@ def test_key_never_appears_in_repr():
     assert "kn-super-secret" not in str(config)
 
 
-def test_chef_model_can_be_overridden_and_defaults_to_kenari_free():
+def test_chef_model_can_be_overridden_and_defaults_to_deepseek():
     default = kenari_config(env={"KENARI_API_KEY": "k"})
     override = kenari_config(
         env={"KENARI_API_KEY": "k", "KENARI_CHEF_MODEL": "model-final"}
     )
-    assert default.chef_model == "kenari-free"
+    assert default.chef_model == "deepseek-v4-1-flash"
     assert override.chef_model == "model-final"
 
 

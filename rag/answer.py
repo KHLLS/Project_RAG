@@ -1,9 +1,14 @@
 """The seam the backend calls: `answer(query, last_recipe_id=None) -> Answer`.
 
 Order (spec A9, A10, A12, A15):
+0. a query longer than `MAX_QUERY_CHARS` gets a short persona reply and stops:
+   no guardrail, retrieval, or chef call, so a pasted blob costs nothing;
 1. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
    chef LLM call is made;
-2. retrieval, or the last recipe by id for a follow-up, without query rewriting;
+2. retrieval, or the last recipe by id for a follow-up (only when
+   `should_use_context` says so), without query rewriting; a discovery question
+   (A18) always takes normal retrieval and leaves `Answer.recipe_id` empty so
+   the UI never stores a context the answer did not settle on;
 3. context plus citations, one chef chat call;
 4. guardrail output on the final answer, not per token.
 
@@ -36,6 +41,85 @@ ROUTE_BLOCK = "block"
 ROUTE_EMPTY = "empty"
 ROUTE_ERROR = "error"
 
+# A real recipe question is far below this; the cap only stops a pasted blob or
+# a graphical paste from spending tokens in the gate, retrieval, and the chef.
+MAX_QUERY_CHARS = 2000
+
+# A12: follow-up detection without an LLM, regex, or a dish list. Continuation
+# markers point at the recipe already on the table; a new-recipe marker wins
+# even when both appear, so "resep rendang" does not answer the old tahu dish.
+_CONTEXT_MARKERS = (
+    "berapa",
+    "takaran",
+    "bahan",
+    "langkah",
+    "lama",
+    "selanjutnya",
+    "itu",
+    "tadi",
+    "ini",
+    "nya",  # the `-nya` suffix, e.g. "diungkepnya"
+)
+
+_NEW_RECIPE_MARKERS = (
+    "resep",
+    "bikin",
+    "cara bikin",
+    "gimana bikin",
+    "bagaimana membuat",
+)
+
+# A18: a discovery question asks for ideas, not one named dish, so the UI renders
+# a prose card and clears the context bar. `apa yang cepat` is covered by
+# `cepat`. A new-recipe marker wins over every entry here, so "resep rendang
+# cepat" stays a specific recipe. The dataset has no duration column, so this
+# predicate never implies a fastest-recipe ranking.
+_DISCOVERY_MARKERS = (
+    "masak apa",
+    "cepat",
+    "praktis",
+    "maneh",
+    "bergizi",
+    "murah",
+    "mudah",
+    "gampang",
+    "simpel",
+    "sehat",
+)
+
+
+def is_discovery(question: str) -> bool:
+    """Whether the question asks for ideas instead of one named dish (A18).
+
+    False when a new-recipe marker is present, so "resep rendang cepat" is still
+    a specific recipe, and False for a pure follow-up like "berapa lama
+    diungkepnya?" because it carries no discovery marker. Matching is lowercase
+    substring, the same deterministic rule as `should_use_context`.
+    """
+    text = (question or "").lower()
+    if any(marker in text for marker in _NEW_RECIPE_MARKERS):
+        return False
+    return any(marker in text for marker in _DISCOVERY_MARKERS)
+
+
+def should_use_context(question: str) -> bool:
+    """Whether `last_recipe_id` may be reused for this question (A12, A18).
+
+    True only when a continuation marker is present and no new-recipe marker
+    is. Matching is lowercase substring on purpose: deterministic and cheap.
+    A discovery question is always False: it asks for new ideas, so the recipe
+    on the table must not answer it, even when a continuation marker slips in
+    ("masak yang praktis, bahannya apa?").
+    The acknowledged gap (A12 OPEN) is a different dish named without "resep",
+    e.g. "bahan rendang" while the session context is tahu tumis toge.
+    """
+    text = (question or "").lower()
+    if any(marker in text for marker in _NEW_RECIPE_MARKERS):
+        return False
+    if is_discovery(text):
+        return False
+    return any(marker in text for marker in _CONTEXT_MARKERS)
+
 
 @dataclass(frozen=True)
 class Source:
@@ -59,6 +143,7 @@ class Answer:
     sources: tuple[Source, ...] = field(default_factory=tuple)
     route: str = ROUTE_PASS
     recipe_id: str | None = None
+    discovery: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +151,7 @@ class Answer:
             "sources": [source.as_dict() for source in self.sources],
             "route": self.route,
             "recipe_id": self.recipe_id,
+            "discovery": self.discovery,
         }
 
 
@@ -86,6 +172,15 @@ def answer(
 
     started = time.perf_counter()
     text = (query or "").strip()
+    if len(text) > MAX_QUERY_CHARS:
+        logger.info(
+            "answer route=%s reason=query_too_long prompt=%s",
+            ROUTE_EMPTY,
+            chef.PROMPT_VERSION,
+        )
+        return _finish(
+            Answer(chef.LONG_QUERY_REPLY, (), ROUTE_EMPTY, last_recipe_id), started
+        )
     if not text:
         return _finish(Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, last_recipe_id), started)
 
@@ -101,24 +196,39 @@ def answer(
             Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
         )
 
+    use_context = last_recipe_id is not None and should_use_context(text)
+    discovery = is_discovery(text)
+
     try:
-        recipes = retrieve_fn(text, recipe_id=last_recipe_id)
+        recipes = retrieve_fn(
+            text, recipe_id=last_recipe_id if use_context else None
+        )
     except EmbeddingIncompleteError as exc:
         # Setup problem, not a user problem: say what is missing and how to fix it.
         logger.warning("answer route=error stage=retrieve pending=%d", exc.pending)
-        return _finish(Answer(str(exc), (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(str(exc), (), ROUTE_ERROR, discovery=discovery), started
+        )
     except (DatabaseError, KenariError) as exc:
         logger.warning("answer route=error stage=retrieve error=%s", type(exc).__name__)
-        return _finish(Answer(str(exc), (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(str(exc), (), ROUTE_ERROR, discovery=discovery), started
+        )
     except ConfigError:
         logger.exception("answer route=error stage=retrieve config")
-        return _finish(Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery), started
+        )
     except Exception:
         logger.exception("answer route=error stage=retrieve")
-        return _finish(Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery), started
+        )
 
     if not recipes:
-        return _finish(Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, None), started)
+        return _finish(
+            Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, discovery=discovery), started
+        )
 
     top_recipe_id = recipes[0].recipe_id
     messages = chef.build_messages(text, recipes)
@@ -126,10 +236,14 @@ def answer(
         reply = chat_fn(messages)
     except KenariError as exc:
         logger.warning("answer route=error stage=chat error=%s", type(exc).__name__)
-        return _finish(Answer(str(exc), (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(str(exc), (), ROUTE_ERROR, discovery=discovery), started
+        )
     except Exception:
         logger.exception("answer route=error stage=chat")
-        return _finish(Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, None), started)
+        return _finish(
+            Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery), started
+        )
 
     reply = chef.cap_words(reply)
     gate_out = _safe_gate(
@@ -144,7 +258,13 @@ def answer(
             chef.PROMPT_VERSION,
         )
         return _finish(
-            Answer(chef.STANDARD_REPLY, (), gate_out.verdict.value, top_recipe_id),
+            Answer(
+                chef.STANDARD_REPLY,
+                (),
+                gate_out.verdict.value,
+                recipe_id=None if discovery else top_recipe_id,
+                discovery=discovery,
+            ),
             started,
         )
 
@@ -158,7 +278,15 @@ def answer(
         for recipe in recipes
     )
     return _finish(
-        Answer(reply, sources, ROUTE_PASS, top_recipe_id), started, recipes=recipes
+        Answer(
+            reply,
+            sources,
+            ROUTE_PASS,
+            recipe_id=None if discovery else top_recipe_id,
+            discovery=discovery,
+        ),
+        started,
+        recipes=recipes,
     )
 
 
@@ -183,9 +311,10 @@ def _finish(
     result: Answer, started: float, *, recipes: list[Any] | None = None
 ) -> Answer:
     logger.info(
-        "answer route=%s recipe=%s sources=%s elapsed_ms=%d prompt=%s",
+        "answer route=%s recipe=%s discovery=%s sources=%s elapsed_ms=%d prompt=%s",
         result.route,
         result.recipe_id,
+        result.discovery,
         [source.recipe_id for source in result.sources],
         int((time.perf_counter() - started) * 1000),
         chef.PROMPT_VERSION,

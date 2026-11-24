@@ -35,7 +35,7 @@ def test_chat_posts_to_chat_completions_with_default_model():
     assert text == "Halo Kak."
     call = recorder.calls[0]
     assert call["url"] == "https://kenari.id/v1/chat/completions"
-    assert call["payload"]["model"] == "kenari-free"
+    assert call["payload"]["model"] == "deepseek-v4-1-flash"
     assert call["payload"]["messages"][0]["content"] == "resep rendang"
 
 

@@ -194,6 +194,8 @@ font-weight:700;color:var(--rq-surface);}}
 :focus-visible{{outline:3px solid var(--rq-accent)!important;outline-offset:2px!important;}}
 [data-testid="stChatInput"] > div > div:has(textarea:focus-visible){{
 outline:3px solid var(--rq-accent);outline-offset:2px;}}
+[data-testid="stChatInput"] textarea:focus-visible{{outline:none!important;
+box-shadow:none!important;}}
 .stApp button{{box-shadow:none;}}
 
 @media (max-width:820px){{

@@ -15,7 +15,7 @@ from pathlib import Path
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 DEFAULT_BASE_URL = "https://kenari.id/v1"
-DEFAULT_CHEF_MODEL = "kenari-free"
+DEFAULT_CHEF_MODEL = "deepseek-v4-1-flash"
 
 # A comment starts at whitespace followed by `#`, the usual .env rule. A `#`
 # glued to a value is data, so an API key containing `#` is not truncated.

@@ -35,8 +35,8 @@ def main() -> None:
 
     st.html(components.header_html())
 
-    if state.last_recipe_id and state.last_recipe_title:
-        _context_bar()
+    if chat.context_bar_visible(state):
+        _context_bar(state)
 
     _thread(state)
 
@@ -71,8 +71,7 @@ def _sidebar() -> None:
         st.html(components.side_note_html())
 
 
-def _context_bar() -> None:
-    state = _state()
+def _context_bar(state: chat.ChatState) -> None:
     with st.container(key="ctx"):
         left, right = st.columns([1, 0.14], vertical_alignment="center", gap="small")
         with left:

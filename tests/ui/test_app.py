@@ -40,6 +40,10 @@ def session_state(at) -> chat.ChatState:
     return state
 
 
+def has_widget(collection, key: str) -> bool:
+    return any(getattr(element, "key", None) == key for element in collection)
+
+
 def test_first_run_is_the_empty_welcome_and_calls_nothing(harness):
     at, recorder = harness()
 
@@ -123,6 +127,53 @@ def test_error_shows_the_retry_button_and_retry_reuses_the_prompt(harness):
     assert state.status == chat.STATUS_IDLE
     assert [m.role for m in state.messages] == ["user", "chef"]
     assert state.messages[-1].kind == chat.KIND_RECIPE
+
+
+def test_context_bar_is_off_screen_while_a_new_request_is_in_flight(harness, monkeypatch):
+    """A12: the stale recipe must not sit above the composer during a new turn."""
+    import streamlit as st
+
+    from ui import state as chat_state
+
+    at, _ = harness(pass_answer())
+    at.chat_input[0].set_value("resep rendang").run()
+    assert has_widget(at.button, "clear-ctx")
+
+    # Freeze the frame the user sees mid-turn: rerun once (so the loading frame
+    # really renders), then a no-op resolve leaves the run on that frame.
+    real_rerun = st.rerun
+    frames = {"count": 0}
+
+    def rerun_then_freeze(*args, **kwargs):
+        frames["count"] += 1
+        if frames["count"] == 1:
+            real_rerun(*args, **kwargs)
+
+    monkeypatch.setattr(chat_state, "resolve", lambda state, ask: None)
+    monkeypatch.setattr(st, "rerun", rerun_then_freeze)
+
+    at.chat_input[0].set_value("Masak apa yang cepat").run()
+
+    state = session_state(at)
+    assert state.status == chat.STATUS_LOADING
+    assert state.request == chat.Request("Masak apa yang cepat", None)
+    assert state.last_recipe_id == "sapi:7"  # the old recipe is still in state
+    assert not has_widget(at.button, "clear-ctx")  # ...but no longer on screen
+
+
+def test_a_discovery_turn_does_not_put_a_recipe_on_the_bar(harness):
+    """A18: after "Masak apa yang cepat" the old recipe is cleared, not re-shown."""
+    at, _ = harness(pass_answer(), Answer("Mulai dari sup atau tumis, Kak.", (), "pass", None, True))
+    at.chat_input[0].set_value("resep rendang").run()
+    assert session_state(at).last_recipe_title == "Rendang Daging Sapi"
+
+    at.chat_input[0].set_value("Masak apa yang cepat").run()
+
+    state = session_state(at)
+    assert not has_widget(at.button, "clear-ctx")
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert state.messages[-1].kind == chat.KIND_DISCOVERY
 
 
 def test_clear_context_removes_the_bar_and_the_next_turn_has_no_recipe(harness):

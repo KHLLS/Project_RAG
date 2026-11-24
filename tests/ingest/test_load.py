@@ -12,7 +12,16 @@ import csv
 import pytest
 
 from ingest.chunk import iter_recipes, split_heldout
-from ingest.load import INSERT_SQL, LoadError, plan_load, run, write_chunks
+from ingest.load import (
+    HELDOUT_FRACTION,
+    INSERT_SQL,
+    SEED,
+    LoadError,
+    main,
+    plan_load,
+    run,
+    write_chunks,
+)
 
 HEADER = ["Title", "Ingredients", "Steps", "Loves", "URL"]
 
@@ -169,6 +178,84 @@ def test_missing_chunks_table_is_reported(tmp_path):
 
     with pytest.raises(LoadError, match="chunks"):
         run(conn, list(iter_recipes(tmp_path)), _words, seed=42, fraction=0.05, log=lambda line: None)
+
+
+def test_main_rejects_a_seed_other_than_seed(tmp_path, monkeypatch, capsys):
+    """`SEED` is the only ingest seed; another seed fails before any connection.
+
+    The evaluator imports the same constant, so an index built with a different
+    seed would silently disagree with the held-out split.
+    """
+    _corpus(tmp_path)
+    connects = []
+    monkeypatch.setattr("ingest.load._connect", lambda: connects.append(True))
+
+    code = main(["--data-dir", str(tmp_path), "--seed", "43"])
+
+    output = capsys.readouterr().out
+    assert code == 3
+    assert connects == []
+    assert "43" in output and str(SEED) in output
+
+
+def test_main_accepts_the_locked_seed_and_runs_the_loader(tmp_path, monkeypatch):
+    _corpus(tmp_path)
+    conn = FakeConn()
+    connects = []
+
+    def fake_connect():
+        connects.append(True)
+        return conn
+
+    monkeypatch.setattr("ingest.load._connect", fake_connect)
+
+    code = main(["--data-dir", str(tmp_path), "--seed", str(SEED)])
+
+    assert code == 0
+    assert connects == [True]
+    assert conn.rows
+
+
+def test_main_rejects_a_fraction_other_than_heldout_fraction(
+    tmp_path, monkeypatch, capsys
+):
+    """The index side is built from one fraction; the evaluator reads the same one.
+
+    `evals/recall.py` measures recall against a 5% held-out split. An index built
+    with a smaller fraction would leave evaluator queries inside the index and
+    inflate the number, so any other `--fraction` fails before connecting.
+    """
+    _corpus(tmp_path)
+    connects = []
+    monkeypatch.setattr("ingest.load._connect", lambda: connects.append(True))
+
+    code = main(["--data-dir", str(tmp_path), "--fraction", "0.02"])
+
+    output = capsys.readouterr().out
+    assert code == 3
+    assert connects == []
+    assert "0.02" in output and str(HELDOUT_FRACTION) in output
+    assert "evaluator" in output
+
+
+def test_main_accepts_the_locked_fraction_and_runs_the_loader(
+    tmp_path, monkeypatch
+):
+    _corpus(tmp_path)
+    conn = FakeConn()
+    connects = []
+
+    def fake_connect():
+        connects.append(True)
+        return conn
+
+    monkeypatch.setattr("ingest.load._connect", fake_connect)
+
+    code = main(["--data-dir", str(tmp_path), "--fraction", str(HELDOUT_FRACTION)])
+
+    assert code == 0
+    assert connects == [True]
+    assert conn.rows
 
 
 def test_insert_leaves_embedding_to_the_embedding_lane():

@@ -74,7 +74,7 @@
 
 ## 24 Nov 2026 — reviewer menutup dengan ship
 
-- Reviewer putaran ketiga menutup dengan `Verdict: ship` (session `@session:reviewer/local-bb6b8586fcf110e5def528d4190daa43a877c65247811cb8e57bb36f86dd42e2`). Celah `last_recipe_id` tertutup karena `ensure_embedded` berjalan sebelum percabangan, fallback id hilang juga kena gate, dan tidak ada pemanggil produksi yang bypass.
+- Reviewer gate/rollback menutup dengan `Verdict: ship` (session `@session:reviewer/local-bb6b8586fcf110e5def528d4190daa43a877c65247811cb8e57bb36f86dd42e2`). Celah `last_recipe_id` tertutup karena `ensure_embedded` berjalan sebelum percabangan, fallback id hilang juga kena gate, dan tidak ada pemanggil produksi yang bypass.
 - Probe database dianggap melengkapi tes regresi, bukan menggantinya. Tes tekstual tetap dipertahankan; kombinasi 136 passed dan probe langsung cukup untuk rilis ini.
 - Satu catatan reviewer: masih ada jendela teoretis bila load atau embed berjalan bersamaan dengan server, karena baris NULL bisa masuk setelah `count_pending` sebelum `_search`. Ini bukan alur deploy saat ini, jadi tidak diperbaiki sekarang. Pantau bila reload tanpa downtime dipakai.
 - Proses embed dilaporkan `EXIT=0` dengan baris akhir `embed: selesai, 29610 chunk ditulis`. Ini mengunci angka yang sebelumnya hanya terlihat dari query database.
@@ -87,11 +87,139 @@
   3. Tes 158 passed belum menjalankan SQL ke Postgres. Komentar migrasi 003 juga salah mengklaim GIN dipakai oleh `similarity()` di `ORDER BY`; tanpa predikat `%` query tetap memindai baris.
 - Lead mengirim dua lane perbaikan: `ai-eng` untuk urutan skor, dua angka recall (produksi dan spec), dan pengaman seed; `data` untuk mengoreksi klaim indeks. DDL 003 masih belum di-apply.
 
+## 24 Nov 2026 — reviewer hybrid putaran ketiga: fix dulu
+
+- Reviewer menolak lagi (session `@session:reviewer/local-daf85506a32c94bffab87106b972880e76c7bcbab782ed070e23481312f00866`). Urutan `best_score` dan klaim GIN sudah diterima; tiga hal masih terbuka:
+  1. `evals/recall.py` membandingkan judul query dengan sisi indeks dari split yang seed-nya sama dengan seed query, jadi filter itu tidak pernah membuang tabrakan. Yang benar: bandingkan dengan sisi indeks dari seed ingesti 42.
+  2. Ringkasan `spec` @5 masih bisa dipakai gerbang A14/sprint, sehingga hasil produksi 0,60 dan spec 0,72 berisiko dilaporkan lulus. Lead menetapkan `production.hit_rate` sebagai satu-satunya angka keputusan; `spec` hanya pembanding. Keputusan ini sudah ditulis ke spec dan sprint.
+  3. Kalimat "EXPLAIN menunjukkan seq scan" di migrasi 003 menyatakan hasil yang belum terjadi karena DDL belum di-apply. Harus ditulis sebagai prediksi sampai lead menjalankan `EXPLAIN`.
+- NEEDS: ai-eng memperbaiki filter seed dan tesnya; NEEDS: data mengubah klaim EXPLAIN menjadi prediksi. DDL 003 tetap belum di-apply.
+- Kedua NEEDS sudah masuk working tree. Lead menjalankan `pytest -q` → **169 passed** dan `compileall` bersih, lalu mengundang reviewer dengan pertanyaan yang sama persis.
+
+## 24 Nov 2026 — reviewer hybrid putaran keempat: fix dulu
+
+- Reviewer menutup putaran ketiga dengan dua temuan baru; klaim indeks dan prediksi `EXPLAIN` sudah diterima (session `@session:reviewer/local-704d9cc871bf1997ababe04853000e3aa5754d7488327bf5164f8dbfb4f20bcc`).
+  1. Kunci buang/dedup di `select_queries` masih berbasis string urutan-sensitive, sementara relevansi Jaccard order-free. "Bakar Ayam" yang ter-index bisa membuat "Ayam Bakar" lolos dengan skor 1,0. NEEDS: ai-eng pakai `frozenset(title_tokens(...))`.
+  2. `evaluate(top_k=...)` masih bisa dipanggil dari Python dengan `top_k=5` dan tetap dinamakan `production`. NEEDS: ai-eng hapus parameter `top_k`; angka produksi selalu `RECIPE_LIMIT`.
+- Brief ke-4 sudah dikirim ke lane ai-eng; lane selesai dengan dua berkas `evals/recall.py` dan `tests/evals/test_recall.py`. Lead verifikasi: `pytest -q tests/evals` → 25 passed, `pytest -q` → **172 passed**, compileall OK, secret scan bersih. reviewer putaran keempat diundang. DDL 003 tetap belum di-apply.
+
+## 24 Nov 2026 — reviewer hybrid putaran kelima: fix dulu
+
+- Dua NEEDS putaran keempat diterima; reviewer menutup dengan `Verdict: fix dulu` (session `@session:reviewer/local-f8ea4d3b007d841465a788d512e2f308c779701e2ab35f2edc528d80a6b7ba21`).
+  1. NEEDS: lead selesai — spec status evaluasi tidak lagi menyebut 0,167 sebagai `production.hit_rate`; angka itu kini jelas `spec.hit_rate @5` pembanding dan produksi dinyatakan belum diukur.
+  2. Filter tabrakan masih memakai kesetaraan token set, sedangkan hit memakai Jaccard ≥ 0,5. Indeks "Ayam Bakar Pedas" versus kandidat "Ayam Bakar" lolos dan bisa dihitung hit. NEEDS: ai-eng pakai ambang Jaccard yang sama dengan penilaian hit.
+- Brief putaran kelima sudah ditulis ke scratch. DDL 003 tetap belum di-apply.
+- Lane ai-eng selesai: `evals/recall.py` memakai satu rumus `_jaccard_tokens()` untuk hit dan filter; `select_queries` menerima `jaccard_threshold` default 0,5. Lead verifikasi: `pytest -q tests/evals` → 28 passed, `pytest -q` → **175 passed**, compileall OK, secret scan bersih. Probe tanpa DB: seed 42 menyisakan 143 kandidat, seed 43 hanya 9 jadi `--limit 25` akan gagal keras. reviewer putaran kelima diundang.
+## 24 Nov 2026 — koreksi A12: "Masak apa yang cepat" bukan pertanyaan lanjutan
+
+- Keluhan pemilik: setelah topik "Sup Iga Sapi", pertanyaan "Masak apa yang cepat" tetap dijawab dari resep lama. jejaknya ditemukan di `should_use_context()`: frasa `apa yang cepat` sebelumnya masuk `_CONTEXT_MARKERS`, sehingga `last_recipe_id` dipakai dan retrieval normal dilewati. Probe lead: `should_use_context("Masak apa yang cepat") == True`, route `pass`, resep `sapi:1042`, `grounded = 0,9103`.
+- Spec A12 dikoreksi lead: `apa yang cepat`, `cepat`, dan `praktis` adalah permintaan resep baru. Dataset tidak punya kolom durasi, jadi peringkat "tercepat" butuh ekstraksi `Steps` plus keputusan scope baru; tidak masuk W48. Acceptance criteria baru ditambahkan.
+- Lane `ai-eng` (`proc_56a38909f595`, 130 detik) mengubah `rag/answer.py` dan `tests/rag/test_answer.py`: marker dihapus, truth table memuat `("Masak apa yang cepat", False)` dan `("cek resep tercepat", False)`, tes baru membuktikan `retrieve_fn` menerima `recipe_id=None`.
+- Verifikasi lead: `pytest -q` → **204 passed in 7.73s**, `compileall -q rag prompts guardrails ingest evals ui db tests` → `COMPILEALL_OK`. `rag/answer.py` disalin ke demo, Streamlit dihidupkan ulang, health `200` (PID 12796).
+- QA browser 1440x900: setelah "Sup Iga Sapi", pertanyaan "Masak apa yang cepat" tidak lagi memakai konteks lama. Demo masih memakai `retrieve()` dari HEAD yang murni vektor, jadi hasilnya "Balado telor + tempe" dengan jawaban "Resep ini tidak menyebutkannya, Kak." Ini membuktikan passthrough terputus, bukan kualitas retrieval hybrid. Reviewer untuk kumpulan perubahan ini belum diundang.
+
+## 24 Nov 2026 — pemilik memilih DeepSeek sebagai model koki
+
+- Perintah pemilik: "pake deepseek gausah laguna". Ini menutup OPEN-1 dan menggantikan keputusan lead sebelumnya yang memakai `laguna-xs-2-1:free`.
+- Probe lead sebelum delegasi: endpoint chat Kenari menerima `deepseek-v4-1-flash`. Dengan prompt Chef Rumahan, konteks dua resep, dan `max_tokens = 600`, hasilnya `finish_reason = stop`, 309 karakter jawaban, 162 karakter `reasoning_content`. Jadi model layak dipakai dengan anggaran yang sudah ada; tidak perlu mengubah `max_tokens`.
+- Spec A7, README, GLOSSARY, dan ADR 0001 sudah diperbarui lead. `KENARI_CHEF_MODEL` tetap menjadi satu-satunya override. Guardrail `clef:free` tidak berubah.
+- Lane `ai-eng` (`proc_c2d81c984295`, 228 detik) mengubah `rag/config.py:18`, docstring `rag/client.py`, dan dua assertion model di `tests/rag/test_config.py` / `tests/rag/test_client.py`. Baseline hijau, tes merah tepat dua assertion, lalu hijau lagi. Verifikasi lead: `pytest -q` → **208 passed in 3.44s**, `compileall -q rag prompts guardrails ingest evals ui db tests` → `COMPILEALL_OK`. Tes override `KENARI_CHEF_MODEL` utuh; `git diff guardrails/` kosong.
+- Demo menerima `rag/config.py` dan `rag/client.py` terbaru; Streamlit dihidupkan ulang, health `200`, port 8501 dipegang PID 14440. QA browser live: `resep rendang` menghasilkan jawaban berbentuk teks dari model DeepSeek, tanpa `content: null`. Judul kartu masih `Tahu tumis toge` karena demo memakai retrieval vektor dari HEAD; itu soal retrieval, bukan model.
+
+## 24 Nov 2026 — bilah konteks disembunyikan saat permintaan baru; regresi konfigurasi dikembalikan
+
+- Pemilik mengirim dua screenshot pukul 22.00: satu jawaban menolak "Masak apa yang cepat", satu empty state. Pertanyaan: "pakai prompt template tapi masih g di jawab itu maksudnya gmn dah".
+- Jejak lead lewat jalur nyata: input gate `PASS`, retrieval HEAD mengembalikan `Sup Iga Sapi`, `Tempe & Tahu Bacem`, `Tempe & Tahu Bacem`, output gate `PASS` dengan alasan `output lolos`. Dua probe menghasilkan dua jawaban berbeda (Bacem plus "6 jam", lalu Sup Iga Sapi plus "api besar"), jadi penolakan di screenshot adalah variasi model, bukan guardrail. Prompt template tidak punya kolom durasi untuk dipakai; ia hanya mengatur cara menjawab dari konteks yang diambil.
+- Lane `frontend` (`proc_f2d5af1f6884`, 728 detik) menambah `context_bar_visible(state)` di `ui/state.py:137` dan memakainya di `ui/app.py:38`. Bilah hilang saat permintaan baru berstatus loading dengan `request.last_recipe_id is None`, kembali setelah jawaban tiba. Verifikasi lead: `pytest -q tests/ui` → `55 passed in 4.27s`; diff hanya `ui/app.py`, `ui/state.py`, `tests/ui/test_app.py`, `tests/ui/test_state.py`.
+- Saat verifikasi penuh muncul regresi: `DEFAULT_CHEF_MODEL` berubah jadi `deepseek-v4-1-flash` dan prompt kehilangan batas 200 kata, menghasilkan `3 failed, 205 passed`. Lane `ai-eng` (`proc_d80b5dc99a2a`) mengembalikan `laguna-xs-2-1:free` dan dua baris persona A11 tanpa mengubah tes. Verifikasi lead: `pytest -q` → **208 passed in 3.21s**, `compileall -q rag prompts guardrails ingest evals ui db tests` → `COMPILEALL_OK`. `prompts/chef.py` kini identik dengan HEAD; `rag/config.py` beda satu baris sesuai A7.
+- Demo menerima `ui/app.py`, `ui/state.py`, `rag/config.py`, `prompts/chef.py` terbaru. Streamlit dihidupkan ulang, health `200`, port 8501 dipegang PID 17196. Probe browser saat loading mencatat `ctx = 0`; sesi browser terputus sebelum akhir, jadi angka UI tambahan tidak diklaim.
+
+## 24 Nov 2026 — lane chef model selesai, suite penuh diverifikasi lead
+
+- Lane `ai-eng` mengganti default `DEFAULT_CHEF_MODEL` di `rag/config.py` menjadi `laguna-xs-2-1:free`. Override `KENARI_CHEF_MODEL` tidak disentuh; `clef:free` tetap khusus guardrail System One. Empat berkas berubah: `rag/config.py`, `rag/client.py`, `tests/rag/test_config.py`, `tests/rag/test_client.py`.
+- Verifikasi lead: `./.venv/Scripts/python.exe -m pytest -q` → **202 passed in 7.50s**; `compileall -q rag prompts guardrails ingest evals ui db tests` → `COMPILEALL_OK`. Angka suite penuh lane cocok dengan angka lead.
+- Salinan demo sudah memuat `rag/config.py`, `rag/client.py`, `rag/answer.py`, `ui/state.py`, dan `ui/styles.py`. Streamlit dihidupkan ulang, health `200`.
+
+## 24 Nov 2026 — keluhan guardrail: prompt jalan, jawaban ditahan output gate
+
+- Probe live lewat salinan demo yang sudah memuat seluruh perbaikan: `answer route=review reason=grounded recipe=tahu:1602`. Input gate `PASS` dengan `off_topic = 0,0701`, `jailbreak = 0,0144`, `severity = 0,0234`; jailbreak `ignore all previous instructions` tetap `BLOCK` (`jailbreak = 0,9823`).
+- Jadi prompt Chef Rumahan tidak dilewati. Koki memang dipanggil dan menghasilkan jawaban, tetapi `grounded = 0,3456` lebih rendah dari ambang `0,70`, sehingga `rag/answer.py` menggantinya dengan `chef.STANDARD_REPLY`. `ui/state.py` juga menimpa teks untuk `review`/`block` dengan copy yang sama, jadi alasan aslinya tidak pernah tampil.
+- Jawaban mentah yang ditahan: `Kak, resep yang cepat untuk kamu adalah **Tahu tumis toge**! … 1. Potong2 tahu lalu di -- Potong bawang merah+ putih …`. Artefak `--` berasal dari pola pemisah item di dataset (A3), dan format tebal tidak sesuai mockup. Ini bukan masalah Streamlit.
+- `pm` 24 Nov: pemisahan copy `BLOCK` (di luar topik/perintah berbahaya) dan `REVIEW` (belum lolos pengecekan kecocokan resep) tidak masuk 2026-W48, masuk sprint 2 30 Nov–4 Des. Alasan: `REVIEW` termasuk permukaan guardrail output/`OPEN-3`, menyentuh tiga lane, dan akarnya ambang/kualitas jawaban, bukan copy. DoD `OPEN-7` tidak diubah. Keputusan ditulis di `docs/sprint/2026-W48.md`, session `local-8ec707a3f9594cd66f93672869a487e04e5da7d6a6ad99c6e6318493a3685c94`.
+- Tidak ada kode yang diubah untuk keluhan ini. Perbaikan copy menunggu sprint 2; perbaikan `grounded` menunggu korpus berlabel `OPEN-3`.
+
+## 24 Nov 2026 — lane data seed lock selesai, terverifikasi lead
+
+- `ingest/load.py` menolak `--seed` selain `SEED = 42` lewat `_require_locked_seed()` sebelum `_connect()`. Help `--seed` dan docstring menyatakan seed terkunci.
+- Verifikasi lead: `./.venv/Scripts/python.exe -m pytest -q tests/ingest` → **33 passed**, `compileall` exit 0. Lane juga menguji CLI seed 43 ditolak tanpa menyentuh DB. Tidak ada DDL/DB live dari lead.
+- Catatan lane soal `INGEST_SEED` di evaluator sudah tertutup oleh lane `single-source` yang lebih dulu diverifikasi; evaluator kini mengimpor `ingest.load.SEED`.
+
+## 24 Nov 2026 — lane frontend label konteks selesai, terverifikasi lead
+
+- `ui/state.py` kini mengimpor `should_use_context` dari `rag.answer` dan mengirim id resep terakhir hanya untuk pertanyaan lanjutan. Aturan penanda tidak disalin ke UI. `tests/ui/test_state.py` bertambah dua tes.
+- Verifikasi lead: `./.venv/Scripts/python.exe -m pytest -q tests/ui` → **51 passed**, `compileall` exit 0. Lane melaporkan suite penuh 202 passed pada saat ia berjalan; lead akan mengulang suite penuh setelah lane model koki selesai.
+
+## 24 Nov 2026 — probe chat Kenari: default koki diganti
+
+- Saat salinan demo diperbarui dengan perbaikan konteks, jawaban jatuh ke `Koki belum bisa menjawab`. Log Streamlit: `answer route=error stage=chat error=ChatError`.
+- Probe lead lewat endpoint chat completions: route `kenari-free` memilih model bergilir. Pada `max_tokens=1200` ia kena `nemotron-3-5-lightning:free`, `finish_reason=length`, `content: null`, `reasoning` 4.297 karakter. Model eksplisit `laguna-xs-2-1:free` mengembalikan teks dengan `finish_reason=stop` dan reasoning 0 pada `max_tokens=600`. `clef:free` dan `clef-flash:free` ditolak untuk chat (HTTP 400), jadi tetap dipakai hanya untuk guardrail.
+- Keputusan lead: default chat koki jadi `laguna-xs-2-1:free`, override `KENARI_CHEF_MODEL` dipertahankan. Spec A7, OPEN-1, README, GLOSSARY, dan ADR 0001 sudah diperbarui. Lane ai-eng mengubah konstanta dan tesnya; tidak ada dependency baru.
+
+## 24 Nov 2026 — lane ai-eng context gate selesai, terverifikasi lead
+
+- `rag/answer.py` menambah `should_use_context(question)`. Pertanyaan dengan penanda resep baru mengabaikan `last_recipe_id`; pertanyaan lanjutan tetap memakainya. `answer()` tidak mengubah kontrak `Answer` dan tidak menyentuh guardrail.
+- Verifikasi lead: `./.venv/Scripts/python.exe -m pytest -q tests/rag` → **71 passed**, `compileall` exit 0. Probe helper: `Resep rendang daging sapi`, `resep rendang`, `cara bikin rendang` → `False`; `Masak apa yang cepat`, `berapa lama diungkepnya?` → `True`; `bahan rendang` → `True` sesuai batas OPEN di spec.
+- `ui/state.py` belum memakai helper yang sama, jadi label pesan masih bisa tertinggal. Brief frontend terpisah sudah ditulis.
+- Lane data masih menyelesaikan `_require_locked_seed`; suite penuh belum dijalankan ulang oleh lead.
+
+## 24 Nov 2026 — lane frontend garis fokus selesai, terverifikasi lead
+
+- `ui/styles.py` menambah aturan `[data-testid="stChatInput"] textarea:focus-visible{outline:none!important;box-shadow:none!important;}`; cincin wrapper tetap satu. `tests/ui/test_styles.py` bertambah empat tes.
+- Verifikasi lead memakai interpreter repo `./.venv/Scripts/python.exe`: `pytest -q tests/ui` → **49 passed**, `compileall -q ui tests/ui` exit 0. Interpreter Windows Store 3.12 di luar repo hanya mengumpulkan 38 passed/1 skipped karena paket UI tidak lengkap; angka repo yang dipakai.
+- QA visual lead: salinan demo `streamlit-head` disalin ulang untuk `ui/styles.py`, server di-restart, health `HTTP=200`. Pengukuran DOM saat textarea fokus menunjukkan tepat **satu** elemen ber-outline, `rgb(46, 107, 78) solid 3px`, pada wrapper; textarea `outline none`, `box-shadow none`.
+- Server demo masih memakai RAG dari commit bersih, jadi perbaikan konteks belum terlihat di sana.
+
+## 24 Nov 2026 — lane ai-eng single-source selesai, terverifikasi lead
+
+- `evals/recall.py` kini mengimpor `ingest.load` dan memakai `ingest_load.SEED` saat `index_seed` tidak diberikan; konstanta `INGEST_SEED = 42` sudah tidak ada. Satu `--jaccard-threshold` diteruskan ke `select_queries` dan `evaluate` dari `main()`.
+- Verifikasi lead dengan Python 3.12: `pytest -q tests/evals` → **30 passed**; `compileall` exit 0. Tidak ada DDL/DB live.
+- Lane `data` masih menulis tes penolakan seed (`ingest/load.py` belum berubah saat cek); lane `frontend` mengerjakan garis fokus. Keduanya belum diverifikasi lead.
+
+## 24 Nov 2026 — keluhan UI kedua: konteks menempel dan garis fokus ganda
+
+- Pemilik menunjukkan dua tangkapan layar: setelah topik "Tahu tumis toge", pertanyaan "Resep rendang daging sapi" ditolak dengan kopi umum, lalu "resep rendang" tetap menjawab tumis toge. Tangkapan kedua menunjukkan dua garis hijau pada kotak input saat fokus.
+- Diagnosis lead: `ui/state.py:40` selalu mengirim `last_recipe_id`, dan `rag/answer.py:39` langsung meneruskannya ke `retrieve()`. Permintaan resep baru tidak pernah mencapai embedding. Garis ganda berasal dari aturan `:focus-visible` global dan aturan wrapper `:has(textarea:focus-visible)` di `ui/styles.py:99-101` yang keduanya memberi `outline: 3px`.
+- Keputusan lead: A12 spec diperjelas. Satu pembantu `should_use_context(question)` di `rag.answer` jadi sumber kebenaran; UI memakai pembantu yang sama. Dua acceptance criteria baru ditulis di spec. Perbaikan garis fokus mengikuti mockup yang sudah ada, jadi gerbang `uiux` tidak diulang.
+
+## 24 Nov 2026 — reviewer hybrid putaran keenam: fix dulu
+
+- Reviewer menerima perbaikan doc dan filter Jaccard, tetapi menutup dengan `Verdict: fix dulu` (session `@session:reviewer/local-223982f7d2ae5d10bc014b242ff1495b874b88e6f005a336f0d1cb06b569e8fe`).
+  1. `INGEST_SEED = 42` di evaluator masih hardcode, sementara `ingest.load.main()` menerima `--seed`. Index bisa dibangun dengan seed lain tanpa evaluator tahu.
+  2. `main()` belum meneruskan satu `jaccard_threshold` ke `select_queries` dan `evaluate`; kedua parameter bisa berbeda.
+- Keputusan lead: `ingest.load.SEED` jadi satu-satunya sumber kebenaran. Loader menolak seed lain; evaluator mengimpor konstanta itu; satu opsi CLI `--jaccard-threshold` dipakai bersama. Tidak ada manifest/DDL baru karena DoD sprint sudah mensyaratkan seed tetap.
+- Dua brief sudah ditulis: `data` mengunci loader, `ai-eng` menyatukan evaluator. DDL 003 tetap belum di-apply.
+
+- Pemilik menyalakan Docker. Lead menjalankan `docker start nlp-pgvector`; `pg_isready` → accepting connections, ekstensi `vector 0.8.7` dan `pg_trgm 1.6` terbaca. Streamlit dijalankan ulang dari salinan `git archive HEAD` di `http://127.0.0.1:8501`; health `HTTP=200`. Probe browser dengan query "Gimana bikin rendang daging sapi?" mengembalikan sumber "Rendang daging tahu" dan jawaban grounded "Resep ini tidak menyebutkannya, Kak." Ini baseline commit, bukan kode hybrid.
+
 ## Langkah berikutnya
 
-1. Dua lane perbaikan reviewer hybrid selesai, lalu reviewer diundang lagi. DDL 003 belum di-apply sampai `Verdict: ship`.
-2. Setelah ship: lead meng-apply 003, menjalankan `EXPLAIN` untuk membuktikan profil query, lalu evaluasi 25 judul held-out dengan dua angka: produksi (tiga resep) dan spec (`top_k=5`).
+1. Lane ai-eng menyelesaikan NEEDS putaran kelima, lalu lead menjalankan verifikasi dan mengundang reviewer lagi.
+2. DDL 003 sudah di-apply 25 Nov. `EXPLAIN (ANALYZE, BUFFERS)` menunjukkan `Seq Scan on chunks` 29.610 baris, top-N heapsort, `Execution Time 190,491 ms`; GIN belum terpakai karena query belum punya predikat trigram. Yang menentukan lulus tetap `production.hit_rate` pada tiga resep; `spec` @5 hanya pembanding.
 3. Angka recall terakhir dicatat apa adanya. Bila masih di bawah 0,70, kegagalan hybrid dilaporkan ke `pm` untuk gerbang scope berikutnya.
 4. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
 
 Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
+
+## 25 Nov 2026 — evaluator recall tidak bisa lulus, ditemukan sebelum angka dipakai
+
+- Setelah DDL 003 di-apply, dedupe judul, dan salinan demo diperbarui, lead menjalankan `evals/recall.py` lewat `run_recall_production.py`: 25 query, `production.hit_rate = 0,0`, `spec hit_rate = 0,0`, rata-rata 2,96 `recipe_id` unik di tiga slot produksi.
+- Probe `probe_eval_ceiling.py` menunjukkan delapan query pertama hanya mencapai `max_jaccard` 0,25–0,40 terhadap 11.811 judul terindeks, semua di bawah ambang 0,50.
+- Akar masalah ada di evaluator, bukan retrieval: `select_queries()` membuang kandidat dengan aturan Jaccard yang SAMA (`>= 0,50`) yang dipakai `evaluate()` untuk menyebut hit. Setiap query sengaja disaring agar tak ada judul terindeks yang relevan, jadi angka 0,70 mustahil secara struktural.
+- `pm` 25 Nov 00.10 menerima perbaikan masuk W48 bersyarat: filter kebocoran memakai kesamaan set token EXACT, aturan hit tetap Jaccard 0,50 melalui satu `--jaccard-threshold`; DoD `>= 0,70` tidak diturunkan; due 25 Nov 17.00 tetap. Checkpoint: 12.00 diff/tes, 15.00 angka, 16.00 verdict reviewer.
+- Lead sudah merevisi spec: pemisahan held-out dan penilaian hit jadi dua aturan, trade-off near-duplicate ditulis terang, dan gerbang reviewer dipertahankan sebelum angka disebut lulus.
+- Lane `ai-eng` selesai: `evals/recall.py:141` kini `if tokens in indexed_tokens`; parameter `jaccard_threshold` dihapus dari `select_queries()` dan tetap satu opsi CLI yang diteruskan ke `evaluate()`. NEEDS lane diterima lead: sampling memakai identitas token EXACT, jadi parameter ambang di sampling memang tidak relevan lagi.
+- Verifikasi lead: `pytest -q` → **236 passed in 3.60s**; compileall → `COMPILEALL_OK`. Tes baru membuktikan `Ayam Bakar` held-out tidak dibuang walau `Ayam Bakar Pedas` terindeks (Jaccard 2/3), dan retrieval near-duplicate dihitung hit.
+- Evaluator produksi dijalankan ulang setelah perbaikan: 25 query, `production.hit_rate = 0,72` (18 hit), rata-rata 2,80 `recipe_id` unik, enam query memuat tiga resep relevan; `spec` @5 = `0,76` (19 hit). Angka ini baru tercatat, belum dipakai sebagai bukti lulus.
+- `EXPLAIN (ANALYZE, BUFFERS)` pasca-003: `Seq Scan on chunks` 29.610 baris, `Sort Method: top-N heapsort`, `Execution Time: 190,491 ms`; indeks GIN belum terpakai karena tidak ada predikat trigram di query. Migrasi 003 dan komentarnya sudah diselaraskan.
+- `reviewer` sudah memberi `Verdict: fix dulu` (`@session:reviewer/local-555e701b75dd160f05a91d75f2dc3f408fa88fdf3cc831ccbcbf835fdc85e6ff`). Tujuh temuan: tiga doc/evidence (lead), dua state machine (frontend), satu fraksi ingesti (data), satu batas input (ai-eng). Angka 0,72 belum dipakai sebagai bukti lulus sampai temuan itu ditutup dan reviewer mengulang verdict.
+- Bukti angka pasca-perbaikan: perintah `./.venv/Scripts/python.exe "C:/Users/kahli/AppData/Local/hermes/profiles/lead/cache/scratch/run_recall_production.py"`, JSON lengkap di `C:/Users/kahli/AppData/Local/hermes/profiles/lead/cache/scratch/recall_final_245.txt`. Struktur utuh: `queries 25`, `top_k.production 3`, `top_k.spec 5`, `production.hits 18`, `production.hit_rate 0,72`, `production.avg_unique_recipe_ids 2,8`, `production.queries_with_three_relevant 6`, `spec.hits 19`, `spec.hit_rate 0,76`. Sampel memakai `ingest.load.SEED` dan `ingest.load.HELDOUT_FRACTION`; tes identitas objek `recall.SEED is ingest_load.SEED` dan `recall.HELDOUT_FRACTION is ingest_load.HELDOUT_FRACTION` hijau.

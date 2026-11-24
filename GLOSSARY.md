@@ -8,7 +8,9 @@
 
 **Kenari** — gateway tempat aplikasi memanggil koki dan guardrail. Bukan sumber data atau database.
 
-**kenari-free** — route chat gratis di Kenari yang memilih model yang sedang gratis. Bukan nama model tetap.
+**deepseek-v4-1-flash** — model chat di Kenari yang dipakai koki sejak keputusan pemilik 24 Nov. Menggantikan `laguna-xs-2-1:free` dan route bergilir `kenari-free`; probe resep dengan 600 token menghasilkan jawaban berbentuk teks.
+
+**kenari-free** — route chat gratis di Kenari yang memilih model yang sedang gratis. Bukan nama model tetap dan bukan default koki lagi.
 
 **System One** — antarmuka Kenari untuk mengajukan pertanyaan bertipe atas sebuah teks. Bukan percakapan chat.
 

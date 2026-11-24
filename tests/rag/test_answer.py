@@ -4,7 +4,17 @@ import pytest
 
 from guardrails import systemone
 from prompts import chef
-from rag.answer import ROUTE_BLOCK, ROUTE_EMPTY, ROUTE_ERROR, ROUTE_PASS, ROUTE_REVIEW, answer
+from rag.answer import (
+    MAX_QUERY_CHARS,
+    ROUTE_BLOCK,
+    ROUTE_EMPTY,
+    ROUTE_ERROR,
+    ROUTE_PASS,
+    ROUTE_REVIEW,
+    answer,
+    is_discovery,
+    should_use_context,
+)
 from rag.db import DatabaseError
 from rag.embed import EmbeddingIncompleteError
 from rag.retrieve import Chunk, Recipe
@@ -211,6 +221,31 @@ def test_empty_query_skips_guardrail_and_llm():
     assert calls["gate_in"] == [] and calls["chat"] == []
 
 
+def test_long_query_is_rejected_before_any_collaborator():
+    """A pasted blob must not reach the gate, retrieval, or the chef LLM."""
+    calls, stubs = _stubs(None)
+    for name in ("retrieve_fn", "chat_fn", "gate_in_fn", "gate_out_fn"):
+        stubs[name] = lambda *args, _name=name, **kwargs: pytest.fail(
+            f"{_name} tidak boleh dipanggil untuk pertanyaan terlalu panjang"
+        )
+
+    result = answer("x" * 50_000, **stubs)
+
+    assert result.route == ROUTE_EMPTY
+    assert result.answer == chef.LONG_QUERY_REPLY
+    assert result.sources == ()
+    assert calls == {"retrieve": [], "chat": [], "gate_in": [], "gate_out": []}
+
+
+def test_query_at_the_char_limit_still_reaches_the_gate():
+    calls, stubs = _stubs(None)
+
+    result = answer("a" * MAX_QUERY_CHARS, **stubs)
+
+    assert len(calls["gate_in"]) == 1
+    assert result.route == ROUTE_PASS
+
+
 def test_answer_is_capped_at_200_words():
     long_reply = " ".join(f"kata{i}" for i in range(260))
     _, stubs = _stubs(None, reply=long_reply)
@@ -226,5 +261,150 @@ def test_as_dict_exposes_the_backend_contract():
 
     payload = answer("resep rendang", **stubs).as_dict()
 
-    assert set(payload) == {"answer", "sources", "route", "recipe_id"}
+    assert set(payload) == {"answer", "sources", "route", "recipe_id", "discovery"}
     assert payload["sources"][0]["recipe_id"] == "sapi:7"
+    assert payload["discovery"] is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Resep rendang daging sapi",
+        "resep rendang",
+    ],
+)
+def test_new_recipe_request_ignores_last_recipe_context(question):
+    calls, stubs = _stubs(None, recipes=[recipe("sapi:7", "Rendang Sapi")])
+
+    result = answer(question, last_recipe_id="tahu:1", **stubs)
+
+    assert calls["retrieve"] == [{"query": question, "recipe_id": None}]
+    assert result.recipe_id == "sapi:7"
+    assert result.sources[0].title == "Rendang Sapi"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "berapa lama diungkepnya?",
+        "bahan apa saja?",
+    ],
+)
+def test_follow_up_keeps_last_recipe_context(question):
+    calls, stubs = _stubs(None, recipes=[recipe("tahu:1", "Tumis Toge")])
+
+    result = answer(question, last_recipe_id="tahu:1", **stubs)
+
+    assert calls["retrieve"] == [{"query": question, "recipe_id": "tahu:1"}]
+    assert result.recipe_id == "tahu:1"
+
+
+def test_fast_recipe_request_uses_normal_retrieval_not_last_recipe():
+    """A12: "apa yang cepat" asks for a new recipe, not the one on the table."""
+    calls, stubs = _stubs(None, recipes=[recipe("sapi:7", "Rendang Sapi")])
+
+    answer("Masak apa yang cepat", "sapi:1042", **stubs)
+
+    assert calls["retrieve"] == [{"query": "Masak apa yang cepat", "recipe_id": None}]
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("Masak apa yang cepat", True),
+        ("olahan tempe yang praktis", True),
+        ("masakan murah untuk anak kos", True),
+        ("resep rendang cepat", False),
+        ("Resep rendang daging sapi", False),
+        ("berapa lama diungkepnya?", False),
+        ("", False),
+    ],
+)
+def test_is_discovery_truth_table(question, expected):
+    assert is_discovery(question) is expected
+
+
+def test_discovery_never_writes_recipe_id_even_with_last_recipe():
+    """A18: the UI keys its card and context bar off these two fields."""
+    calls, stubs = _stubs(None, recipes=[recipe("sapi:7", "Rendang Sapi")])
+
+    result = answer("Masak apa yang cepat", last_recipe_id="sapi:1042", **stubs)
+
+    assert calls["retrieve"] == [{"query": "Masak apa yang cepat", "recipe_id": None}]
+    assert result.route == ROUTE_PASS
+    assert result.discovery is True
+    assert result.recipe_id is None
+    # Sources stay as an internal trail; the UI decides not to render them.
+    assert result.sources[0].recipe_id == "sapi:7"
+
+
+def test_specific_recipe_mention_is_not_discovery():
+    _, stubs = _stubs(None)
+
+    result = answer("resep rendang cepat", **stubs)
+
+    assert result.discovery is False
+    assert result.recipe_id == "sapi:7"
+
+
+def test_discovery_keeps_recipe_id_empty_when_output_gate_blocks():
+    _, stubs = _stubs(None, gate_out=BLOCK)
+
+    result = answer("Masak apa yang cepat", last_recipe_id="sapi:1042", **stubs)
+
+    assert result.route == ROUTE_BLOCK
+    assert result.discovery is True
+    assert result.recipe_id is None
+
+
+def test_discovery_blocked_by_input_gate_is_not_flagged():
+    """A18: only a discovery turn that passed the input gate is flagged."""
+    _, stubs = _stubs(None, gate_in=BLOCK)
+
+    result = answer("masak yang cepat dan murah", last_recipe_id="sapi:1042", **stubs)
+
+    assert result.route == ROUTE_BLOCK
+    assert result.discovery is False
+
+
+def test_bahan_rendang_is_a_known_context_boundary():
+    """A12 OPEN: a dish name without `resep` still counts as a follow-up."""
+    calls, stubs = _stubs(None, recipes=[recipe("tahu:1", "Tumis Toge")])
+
+    answer("bahan rendang", last_recipe_id="tahu:1", **stubs)
+
+    assert calls["retrieve"] == [{"query": "bahan rendang", "recipe_id": "tahu:1"}]
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("resep rendang", False),
+        ("Resep rendang daging sapi", False),
+        ("cara bikin rendang", False),
+        ("gimana bikin rendang empuk?", False),
+        ("bagaimana membuat rendang", False),
+        ("Masak apa yang cepat", False),
+        ("cek resep tercepat", False),
+        ("berapa lama diungkepnya?", True),
+        ("bahan apa saja?", True),
+        ("langkah selanjutnya?", True),
+        ("itu tadi pakai santan?", True),
+        ("takaran santannya?", True),
+        ("", False),
+    ],
+)
+def test_should_use_context_truth_table(question, expected):
+    assert should_use_context(question) is expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Masak apa yang cepat",
+        "masak yang praktis, bahannya apa?",
+    ],
+)
+def test_should_use_context_rejects_discovery_even_with_continuation_marker(question):
+    """A18: a discovery turn must never reuse the recipe on the table."""
+    assert should_use_context(question) is False

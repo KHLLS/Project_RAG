@@ -22,6 +22,8 @@ MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
 UP_002 = MIGRATIONS / "002_embedding_nullable.sql"
 DOWN_002 = MIGRATIONS / "002_embedding_nullable.down.sql"
 UP_001 = MIGRATIONS / "001_chunks.sql"
+UP_003 = MIGRATIONS / "003_title_trgm.sql"
+DOWN_003 = MIGRATIONS / "003_title_trgm.down.sql"
 
 
 def _sql(path):
@@ -92,3 +94,64 @@ def test_down_migration_guards_and_alters_in_one_transaction():
     restoring = text.index("alter table chunks alter column embedding set not null;")
     commit = text.index("commit;")
     assert begin < guard < restoring < commit
+
+
+# --- 003: trigram index on chunks.title (ADR 0002, OPEN-7) -------------------
+#
+# Same seam as above: the SQL on disk is the contract, nothing connects. The
+# hybrid retriever (ADR 0002) scores cosine and `similarity(title, query)`
+# together, and the index is prepared for trigram *predicates* that the query
+# does not have yet. The current query uses `similarity()` only as a sort score,
+# so the planner is predicted to scan every embedded row with or without the
+# index: that is a prediction from the query shape, not a measured `EXPLAIN`.
+# 003 is not applied, so no plan has been observed. These tests read SQL text
+# only and assert the DDL exists and is well-formed, not that a plan uses it.
+
+
+def test_003_forward_creates_the_trigram_extension_idempotently():
+    # `pg_trgm` ships in pgvector/pgvector:pg17, but the migration must not
+    # assume the image: a re-run on an already-extended database must be a no-op.
+    assert UP_003.exists(), f"missing {UP_003.name}"
+    assert "create extension if not exists pg_trgm;" in _code(UP_003)
+
+
+def test_003_forward_builds_a_gin_index_using_gin_trgm_ops():
+    # GIN + `gin_trgm_ops` is the operator class that can back `%`, `ILIKE`,
+    # and threshold predicates; a btree on `title` cannot serve `%` at all.
+    # Presence only: the ORDER BY-only `similarity()` call is predicted not to
+    # use this index either way, so no test here claims a plan shape.
+    text = _code(UP_003)
+    assert "create index if not exists chunks_title_trgm_idx" in text
+    assert "on chunks using gin (title gin_trgm_ops);" in text
+
+
+def test_003_forward_changes_no_table_and_no_data():
+    # This migration only adds a retrieval path. Schema and rows are 001/002's
+    # business; a stray ALTER or DELETE here would land live with no rollback
+    # that can restore it.
+    text = _code(UP_003)
+    for forbidden in ("alter table", "drop table", "drop column", "delete from", "update chunks", "insert into"):
+        assert forbidden not in text, f"003 must not contain `{forbidden}`"
+
+
+def test_003_down_drops_the_index_it_created_only():
+    assert DOWN_003.exists(), f"missing {DOWN_003.name}"
+    text = _code(DOWN_003)
+    assert "drop index if exists chunks_title_trgm_idx;" in text
+    assert text.count("drop index") == 1, "rollback must not drop any other index"
+    # 001's HNSW index is the vector path ADR 0002 keeps as a candidate source.
+    assert "chunks_embedding_hnsw_idx" not in text
+
+
+def test_003_down_drops_index_before_extension_in_one_transaction():
+    # DROP EXTENSION ... CASCADE would take the index with it and mask the
+    # ordering bug, so the index goes first and the whole pair shares one
+    # transaction: a half-applied rollback must not leave the extension gone
+    # while the index still references its operator class.
+    text = _code(DOWN_003)
+    begin = text.index("begin;")
+    index = text.index("drop index if exists chunks_title_trgm_idx;")
+    extension = text.index("drop extension if exists pg_trgm;")
+    commit = text.index("commit;")
+    assert begin < index < extension < commit
+

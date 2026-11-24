@@ -15,11 +15,19 @@ illusion.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from prompts import chef
-from rag.answer import ROUTE_BLOCK, ROUTE_EMPTY, ROUTE_ERROR, ROUTE_REVIEW, Answer
+from rag.answer import (
+    ROUTE_BLOCK,
+    ROUTE_EMPTY,
+    ROUTE_ERROR,
+    ROUTE_REVIEW,
+    Answer,
+    is_discovery,
+    should_use_context,
+)
 
 STATUS_IDLE = "idle"
 STATUS_LOADING = "loading"
@@ -31,6 +39,7 @@ ROLE_CHEF = "chef"
 KIND_TEXT = "text"
 KIND_RECIPE = "recipe"
 KIND_FOLLOWUP = "followup"
+KIND_DISCOVERY = "discovery"
 KIND_GUARDRAIL = "guardrail"
 KIND_EMPTY = "empty"
 KIND_ERROR = "error"
@@ -61,10 +70,16 @@ class Message:
 
 @dataclass(frozen=True)
 class Request:
-    """A turn that was queued or failed; retry reuses it verbatim."""
+    """A turn that was queued or failed; retry reuses it verbatim.
+
+    A19: `context_cancelled` is set when the user clicks "Hapus" while this turn
+    is loading. The answer may still land, but the old recipe must not come back
+    with it.
+    """
 
     prompt: str
     last_recipe_id: str | None
+    context_cancelled: bool = False
 
 
 @dataclass
@@ -74,6 +89,10 @@ class ChatState:
     last_recipe_title: str | None = None
     status: str = STATUS_IDLE
     request: Request | None = None
+    # A18: classification of the turn on screen, kept after the answer lands so a
+    # discovery turn hides the context bar in the idle/empty/guardrail/error
+    # states too, not only while loading.
+    turn_discovery: bool = False
 
     @property
     def conversation_empty(self) -> bool:
@@ -89,8 +108,19 @@ def begin(state: ChatState, prompt: str) -> bool:
     text = (prompt or "").strip()
     if not text:
         return False
+    # A19 (reviewer finding 4): a stale error notice keeps a "Coba lagi" button
+    # that would re-arm the *newest* request, not the one it sits under. Drop
+    # every old notice before the new user bubble lands; only the latest error
+    # can ever be on screen, so its retry is unambiguous.
+    state.messages = [message for message in state.messages if message.kind != KIND_ERROR]
     state.messages.append(Message(ROLE_USER, text=text))
-    state.request = Request(text, state.last_recipe_id)
+    # A12/A18: one helper each decides follow-up and discovery; the UI never
+    # guesses from titles or causal words. A discovery turn never carries the
+    # recipe on the table, because it asks for ideas instead of that dish.
+    discovery = is_discovery(text)
+    state.turn_discovery = discovery
+    uses_context = not discovery and should_use_context(text)
+    state.request = Request(text, state.last_recipe_id if uses_context else None)
     state.status = STATUS_LOADING
     return True
 
@@ -122,10 +152,44 @@ def fail(state: ChatState) -> None:
     state.status = STATUS_ERROR
 
 
+def context_bar_visible(state: ChatState) -> bool:
+    """Whether the "Sedang dibahas" bar belongs on screen right now.
+
+    A12: the bar may only speak for the recipe the current turn actually uses.
+    While a brand-new request is in flight (`request.last_recipe_id is None`) the
+    old recipe is still in state, but nothing about this turn depends on it, so
+    showing it would claim a continuation the retrieval never took. Follow-ups,
+    guardrail refusals, empty results and errors keep the old recipe, so the bar
+    comes back as soon as the turn is no longer loading.
+
+    A18: a discovery turn never uses the old recipe at all, so the bar stays off
+    screen in every one of its states — loading, full, idle again, empty,
+    guardrail and error. `turn_discovery` is the same `is_discovery` verdict the
+    turn was queued with, so a retry cannot change it.
+    """
+    if state.turn_discovery:
+        return False
+    if not (state.last_recipe_id and state.last_recipe_title):
+        return False
+    if state.status == STATUS_LOADING and state.request is not None:
+        return state.request.last_recipe_id is not None
+    return True
+
+
 def clear_context(state: ChatState) -> None:
-    """Forget the recipe under discussion; the thread stays readable."""
+    """Forget the recipe under discussion; the thread stays readable.
+
+    A19 (reviewer finding 5): when the turn is still loading, the queued request
+    carries the old id and `_apply` would write it straight back. Mark the
+    request cancelled and drop its id so `resolve()` sends `None` and the answer
+    cannot restore a context the user just deleted.
+    """
     state.last_recipe_id = None
     state.last_recipe_title = None
+    if state.status == STATUS_LOADING and state.request is not None:
+        state.request = replace(
+            state.request, last_recipe_id=None, context_cancelled=True
+        )
 
 
 def reset(state: ChatState) -> None:
@@ -133,6 +197,7 @@ def reset(state: ChatState) -> None:
     state.messages = []
     state.status = STATUS_IDLE
     state.request = None
+    state.turn_discovery = False
     clear_context(state)
 
 
@@ -157,20 +222,36 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
         state.status = STATUS_ERROR
         return
     else:
-        title = _top_title(answer)
-        if title is None and request.last_recipe_id:
-            title = state.last_recipe_title
-        state.messages.append(
-            Message(
-                ROLE_CHEF,
-                kind=KIND_FOLLOWUP if request.last_recipe_id else KIND_RECIPE,
-                text=answer.answer,
-                title=title,
+        if answer.discovery:
+            # A18: a discovery answer is prose about ideas, not one dish, so no
+            # title goes into the message and no source becomes the recipe on the
+            # table. An old recipe is forgotten rather than replaced.
+            state.messages.append(
+                Message(
+                    ROLE_CHEF,
+                    kind=KIND_DISCOVERY,
+                    text=answer.answer,
+                    title=None,
+                )
             )
-        )
-        if answer.recipe_id:
-            state.last_recipe_id = answer.recipe_id
-            state.last_recipe_title = title
+            clear_context(state)
+        else:
+            title = _top_title(answer)
+            if title is None and request.last_recipe_id:
+                title = state.last_recipe_title
+            state.messages.append(
+                Message(
+                    ROLE_CHEF,
+                    kind=KIND_FOLLOWUP if request.last_recipe_id else KIND_RECIPE,
+                    text=answer.answer,
+                    title=title,
+                )
+            )
+            if not request.context_cancelled and answer.recipe_id:
+                # A19: a cancelled turn still shows its answer, but must not
+                # resurrect the recipe the user just deleted.
+                state.last_recipe_id = answer.recipe_id
+                state.last_recipe_title = title
     state.status = STATUS_IDLE
     state.request = None
 

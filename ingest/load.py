@@ -24,6 +24,18 @@ here imports sentence-transformers and the loader stays offline.
 
 Run: `python -m ingest.load` with `PG_DSN` in the environment. The DSN value is
 never printed, logged, or stored.
+
+`SEED` is the one ingest seed (spec A6: the held-out split must not move between
+runs). `--seed` exists only so the run states which seed it used; `main()` rejects
+any value other than `SEED` before touching the database, and the evaluator
+imports this same constant instead of hardcoding a second copy.
+
+`HELDOUT_FRACTION` is locked the same way for the same reason: the evaluator
+(`evals/recall.py`) measures recall against a 5% held-out split, so `--fraction`
+only accepts `HELDOUT_FRACTION`. A smaller fraction would leave evaluator
+queries inside the index and the recall number would rise without retrieval
+improving. Both guards run in `main()` before `_connect()`, so a rejected value
+never reaches the database.
 """
 
 from __future__ import annotations
@@ -206,6 +218,34 @@ def _require_nullable_embedding(conn: Any) -> None:
         )
 
 
+def _require_locked_seed(seed: int) -> None:
+    """Refuse any ingest seed other than `SEED`; the split must not move."""
+    if seed != SEED:
+        raise LoadError(
+            f"Seed ingesti terkunci ke {SEED}, tetapi --seed {seed} diminta. "
+            f"Index dan held-out harus dibangun dengan SEED = {SEED} saja, "
+            "karena evaluator membaca konstanta yang sama (ingest.load.SEED)."
+        )
+
+
+def _require_locked_fraction(fraction: float) -> None:
+    """Refuse any held-out fraction other than `HELDOUT_FRACTION`.
+
+    The evaluator measures recall against the 5% split named by this constant. An
+    index built from a different fraction is not the index that number describes:
+    held-out rows could stay in the index and recall would rise without the
+    retriever improving.
+    """
+    if fraction != HELDOUT_FRACTION:
+        raise LoadError(
+            f"Fraksi held-out terkunci ke {HELDOUT_FRACTION}, tetapi "
+            f"--fraction {fraction} diminta. Index harus dibangun dari split "
+            f"yang sama dengan yang dibaca evaluator (evals/recall.py: "
+            f"HELDOUT_FRACTION = {HELDOUT_FRACTION}); fraksi lain membuat baris "
+            "held-out tetap ter-index dan angka recall naik palsu."
+        )
+
+
 def _connect() -> Any:
     dsn = (os.environ.get("PG_DSN") or "").strip()
     if not dsn:
@@ -235,12 +275,28 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
     parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
-    parser.add_argument("--seed", type=int, default=SEED)
-    parser.add_argument("--fraction", type=float, default=HELDOUT_FRACTION)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=SEED,
+        help=f"Seed ingesti; terkunci ke {SEED} (spec A6). Nilai lain ditolak.",
+    )
+    parser.add_argument(
+        "--fraction",
+        type=float,
+        default=HELDOUT_FRACTION,
+        help=(
+            f"Fraksi held-out; terkunci ke {HELDOUT_FRACTION} (spec A6) karena "
+            "evaluator membaca split yang sama. Nilai lain ditolak sebelum DB "
+            "disentuh."
+        ),
+    )
     args = parser.parse_args(argv)
 
     conn = None
     try:
+        _require_locked_seed(args.seed)
+        _require_locked_fraction(args.fraction)
         conn = _connect()
         stats = run(
             conn,

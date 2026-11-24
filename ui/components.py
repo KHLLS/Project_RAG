@@ -291,6 +291,14 @@ def message_html(message: state.Message) -> str:
             "K",
             f'<div class="rq-bubble rq-chef-b">{render_answer(message.text)}</div>',
         )
+    if message.kind == state.KIND_DISCOVERY:
+        # A18: discovery asks for ideas, so this card is prose only. It never
+        # emits `rq-recipe-title` or `rq-source` — no heading, neutral or not.
+        return _row(
+            "rq-chef-av",
+            "K",
+            f'<div class="rq-bubble rq-chef-b">{render_answer(message.text)}</div>',
+        )
     body = render_answer(message.text, drop_lead=message.title)
     is_recipe = message.kind == state.KIND_RECIPE
     title = (

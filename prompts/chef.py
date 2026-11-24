@@ -40,6 +40,12 @@ ERROR_REPLY = (
     "lagi ya. Pertanyaanmu tidak hilang."
 )
 
+LONG_QUERY_REPLY = (
+    "Waduh Kak, pertanyaannya panjang sekali sampai aku bingung membacanya. "
+    "Tolong persingkat jadi satu atau dua kalimat ya, misalnya \"resep rendang\" "
+    "atau \"bumbu ayam woku\". Nanti bahan dan langkahnya aku jelaskan."
+)
+
 
 def render_context(recipes: Iterable[Any]) -> str:
     """Format retrieved recipes as labelled context blocks.

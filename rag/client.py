@@ -1,8 +1,12 @@
 """Kenari chat client for the chef (spec A7, OPEN-1).
 
 One function is the seam: `chat(messages)` returns the assistant text. The
-default model is the route `kenari-free`; `KENARI_CHEF_MODEL` overrides it until
-OPEN-1 picks a final model. Credentials come from `.env` through
+default model is `deepseek-v4-1-flash`, chosen by the owner on 24 Nov ("pake
+deepseek gausah laguna") after a probe answered a Chef Rumahan prompt with two
+recipe contexts inside the 600-token budget (`finish_reason: stop`, 309 chars).
+The route `kenari-free` rotates models and can answer with `content: null`, so
+it is not the default. The `KENARI_CHEF_MODEL` override stays the single escape
+hatch (spec A7, OPEN-1). Credentials come from `.env` through
 `rag.config.kenari_config`, which strips the inline comment on the base URL.
 """
 
