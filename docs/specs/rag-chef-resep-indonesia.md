@@ -56,13 +56,14 @@ Kolom `Ingredients` dan `Steps` di-ingest sebagai dua potongan terpisah per rese
 - **A14 — Evaluasi = recall@5 lewat SQL + DeepEval faithfulness.** Alasan: retrieval dan generasi bisa gagal secara independen, jadi keduanya perlu angka sendiri.
 - **A15 — Output guardrail dijalankan setelah jawaban final, bukan per token.** Alasan: streaming + guardrail per token menambah latency dan menyulitkan penarikan jawaban. Konsekuensinya, streaming tidak masuk sprint ini.
 - **A16 — `Loves` dan `URL` disimpan sebagai metadata sitasi, bukan sebagai sinyal ranking.** Alasan: jumlah "love" adalah popularitas Cookpad 2018 dan akan mem bias hasil ke resep terkenal; tautan dipakai untuk menunjukkan asal sumber. Nama kolom aktual di CSV adalah `Loves` (bukan `Love`).
+- **A17 — Ekor teks yang tidak muat 128 token dibuang di batas `--`/kalimat/kata dan ditandai `truncated` di log.** Alasan: kontrak unik (`recipe_id`, `chunk_type`) tidak mengizinkan potongan lanjutan; dampaknya diuji lewat recall@5, bukan diasumsikan aman.
 
 ### Kontrak data chunk
 
 | Kolom | Tipe | Keterangan |
 |---|---|---|
 | `recipe_id` | text | `<kategori>:<nomor baris>`, unik lintas file CSV |
-| `category` | text | Nama file sumber tanpa ekstensi |
+| `category` | text | Kategori tanpa awalan `dataset-` (`ayam`, `ikan`, `kambing`, `sapi`, `tahu`, `telur`, `tempe`, `udang`), diambil dari nama file CSV |
 | `title` | text | Diambil dari kolom `Title` |
 | `chunk_type` | enum | `bahan`, `langkah`, atau `lengkap` |
 | `content` | text | Potongan teks bersih, sudah di-prefix judul, sudah dipotong pada batas 128 token |
