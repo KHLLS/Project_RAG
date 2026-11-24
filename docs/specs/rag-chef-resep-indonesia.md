@@ -92,7 +92,7 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 - Kunci OpenRouter tersedia di environment; tidak ada kunci TypeSafe terpisah.
 - Model embedding bisa diunduh dari Hugging Face.
 - Dataset sudah diunduh dan diekstrak ke `data/raw/` pada 24 Nov lewat Kaggle CLI: **8 CSV, 15.641 baris**, header `Title,Ingredients,Steps,Loves,URL`, nol baris dengan kolom kosong. Catatan: endpoint HTTP langsung tetap 404; yang berhasil adalah CLI dengan token yang diperbarui pemilik.
-- Repo belum ber-`git` dan baru berisi tiga dokumen; inisialisasi repo ada di luar spec ini.
+- Repo sudah ber-`git` sejak 24 Nov; commit lokal pertama `770d3a3` berisi dokumen, mockup, dan kontrak lane. Kode belum ada.
 
 ## Acceptance criteria
 
