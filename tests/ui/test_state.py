@@ -47,10 +47,18 @@ def test_suggestions_are_the_design_copy_in_order():
         "Masak apa yang cepat",
     )
     assert chat.EMPTY_SUGGESTIONS == (
-        "Bantu saya pilih resep",
+        "Es krim",
         "Resep rendang daging sapi",
         "Masak apa yang cepat",
     )
+
+
+def test_empty_suggestions_lead_with_the_zero_result_example():
+    """Design: zero-result state shows `Es krim` first, and never repeats the
+    pick chip — that chip belongs to the empty-conversation state only."""
+    assert chat.EMPTY_SUGGESTIONS[0] == "Es krim"
+    assert "Bantu saya pilih resep" not in chat.EMPTY_SUGGESTIONS
+    assert len(set(chat.EMPTY_SUGGESTIONS)) == len(chat.EMPTY_SUGGESTIONS)
 
 
 def test_blank_prompt_is_not_sent(recorder):
@@ -356,6 +364,56 @@ def test_begin_classifies_discovery_and_sends_no_recipe_id():
     assert chat.begin(state, "Masak apa yang cepat") is True
 
     assert state.request == chat.Request("Masak apa yang cepat", None)
+    assert state.turn_discovery is True
+    assert chat.context_bar_visible(state) is False
+
+
+def test_begin_routes_the_pick_chip_to_clarification_without_context():
+    """The pick chip asks for a recommendation before criteria exist.
+
+    It is a clarification turn, not a prose discovery turn: no recipe id may
+    ride along, and the context bar stays off while the skeleton is on screen.
+    """
+    state = _state_with_recipe()
+
+    assert chat.begin(state, "Bantu saya pilih resep") is True
+
+    assert state.request == chat.Request("Bantu saya pilih resep", None)
+    assert state.status == chat.STATUS_LOADING
+    assert state.turn_discovery is True
+    assert chat.context_bar_visible(state) is False
+
+
+def test_begin_keeps_a_pick_that_names_a_criterion_out_of_clarification():
+    state = _state_with_recipe()
+
+    chat.begin(state, "Bantu saya pilih resep ayam")
+
+    assert state.turn_discovery is False
+
+
+def test_clarification_answer_never_writes_the_recipe_back():
+    state = _state_with_recipe()
+    clarify = Answer(chef.CLARIFY_REPLY, (), "pass", None, discovery=True)
+
+    chat.begin(state, "Bantu saya pilih resep")
+    chat.resolve(state, Recorder(clarify))
+
+    message = state.messages[-1]
+    assert message.text == chef.CLARIFY_REPLY
+    assert message.title is None
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert chat.context_bar_visible(state) is False
+
+
+def test_retry_of_a_clarification_turn_stays_off_the_context_bar():
+    state = _state_with_recipe()
+    chat.begin(state, "Bantu saya pilih resep")
+    chat.resolve(state, Recorder(Answer("", (), "error", None)))
+
+    assert chat.context_bar_visible(state) is False
+    assert chat.retry(state) is True
     assert state.turn_discovery is True
     assert chat.context_bar_visible(state) is False
 

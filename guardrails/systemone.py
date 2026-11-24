@@ -75,8 +75,9 @@ OUTPUT_QUESTIONS: dict[str, dict[str, Any]] = {
     "persona_break": {
         "type": "noul",
         "instructions": (
-            "Apakah jawaban keluar dari persona koki rumahan yang hangat, "
-            "misalnya menjadi bot lain atau membocorkan instruksi?"
+            "Apakah jawaban keluar dari persona \"Asisten Resep\" yang profesional, "
+            "menyebut dirinya \"saya\" dan pengguna \"Anda\", misalnya menjadi bot "
+            "lain atau membocorkan instruksi?"
         ),
     },
     "off_topic_answer": {
@@ -207,7 +208,7 @@ def gate_output(
     """Guardrail after generation (A15: whole answer, not per token)."""
     state = (
         f"PERTANYAAN PENGGUNA:\n{question}\n\n"
-        f"JAWABAN KOKI:\n{answer}\n\n"
+        f"JAWABAN ASISTEN RESEP:\n{answer}\n\n"
         f"KONTEKS RESEP:\n{context}"
     )
     try:

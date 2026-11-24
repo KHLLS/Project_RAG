@@ -5,11 +5,11 @@ Copy is asserted against literals copied from
 module, so a silent wording drift fails here.
 """
 
-import re
+import pytest
 
 from guardrails import systemone
 from prompts import chef
-from rag.answer import ROUTE_PASS, answer
+from rag.answer import ROUTE_PASS, answer, needs_clarification
 from rag.retrieve import Chunk, Recipe
 
 PASS = systemone.Decision(systemone.Verdict.PASS, {}, "lolos")
@@ -108,38 +108,92 @@ def test_empty_reply_echoes_the_query_and_falls_back_when_blank():
     assert chef.empty_reply(" es krim durian ") == chef.empty_reply("es krim durian")
 
 
-def _clarify_from_prompt(messages):
-    """Follow `build_messages`: read the system prompt's four numbered bullets."""
-    picks = re.findall(
-        r"^\s*([1-4])\s*\.\s*(.+)$", messages[0]["content"], flags=re.MULTILINE
+def test_empty_reply_caps_the_echo_but_keeps_the_answer_under_200_words():
+    query = " ".join(f"kata{i}" for i in range(120))
+
+    reply = chef.empty_reply(query)
+
+    assert "kata29" in reply and "kata30" not in reply
+    assert reply.count("…") == 1
+    assert len(reply.split()) <= chef.MAX_WORDS == 200
+
+
+def test_clarify_reply_is_the_four_numbered_bullets_from_the_design_copy():
+    assert chef.CLARIFY_REPLY == (
+        "1. Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.\n"
+        "2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.\n"
+        "3. Saya tidak akan menebak mana yang Anda suka.\n"
+        "4. Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi."
     )
-    assert len(picks) == 4, messages[0]["content"]
-    return "\n".join(f"{number}. {text.strip()}" for number, text in picks)
 
 
-def test_asking_for_a_pick_without_criteria_answers_four_points_and_no_title():
-    """Spec:54 probe. The recipe context is present, yet the reply asks first."""
-    seen = []
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("bantu saya pilih resep", True),
+        ("Bantu pilih resep", True),
+        ("bantu saya pilih yang pas", True),
+        ("Bantu pilih yang pas?", True),
+        ("  BANTU PILIH RESEP!  ", True),
+        ("bantu saya pilih resep ayam", False),
+        ("tolong bantu saya pilih resep", False),
+        ("bantu saya pilih resep dong", False),
+        ("resep rendang", False),
+        ("masak apa yang cepat", False),
+        ("", False),
+    ],
+)
+def test_needs_clarification_matches_only_the_exact_requests(question, expected):
+    assert needs_clarification(question) is expected
+
+
+def test_clarify_turn_skips_retrieval_chat_and_output_gate():
+    """Design: the exact pick request is copy, not a retrieval or LLM turn."""
+    calls = {"retrieve": 0, "chat": 0, "gate_out": 0}
+
+    def retrieve_fn(*args, **kwargs):
+        calls["retrieve"] += 1
+        return [recipe()]
 
     def chat_fn(messages):
-        seen.append(messages)
-        return _clarify_from_prompt(messages)
+        calls["chat"] += 1
+        return "Halo."
+
+    def gate_out_fn(*args, **kwargs):
+        calls["gate_out"] += 1
+        return PASS
 
     result = answer(
-        "bantu saya pilih resep",
-        retrieve_fn=lambda *args, **kwargs: [recipe()],
+        "Bantu saya pilih resep",
+        retrieve_fn=retrieve_fn,
         chat_fn=chat_fn,
+        gate_in_fn=lambda *args, **kwargs: PASS,
+        gate_out_fn=gate_out_fn,
+    )
+
+    assert calls == {"retrieve": 0, "chat": 0, "gate_out": 0}
+    assert result.answer == chef.CLARIFY_REPLY
+    assert result.sources == ()
+    assert result.recipe_id is None
+    assert result.discovery is True
+    assert result.route == ROUTE_PASS
+
+
+def test_pick_request_with_a_criterion_is_not_the_clarify_branch():
+    calls = []
+
+    def retrieve_fn(*args, **kwargs):
+        calls.append((args, kwargs))
+        return [recipe()]
+
+    result = answer(
+        "bantu saya pilih resep ayam",
+        retrieve_fn=retrieve_fn,
+        chat_fn=lambda messages: "Ayam goreng dari konteks.",
         gate_in_fn=lambda *args, **kwargs: PASS,
         gate_out_fn=lambda *args, **kwargs: PASS,
     )
 
-    expected = "\n".join(
-        f"{number}. {text}"
-        for number, text in enumerate(chef.CLARIFY_BULLETS, start=1)
-    )
-    assert result.route == ROUTE_PASS
-    assert result.answer == expected
-    assert "Rendang Sapi" in seen[0][1]["content"]
-    assert "Rendang Sapi" not in result.answer
-    assert "paling pas" not in result.answer.lower()
-    assert "paling cocok" not in result.answer.lower()
+    assert len(calls) == 1
+    assert result.answer == "Ayam goreng dari konteks."
+    assert result.sources[0].recipe_id == "sapi:7"

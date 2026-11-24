@@ -39,10 +39,10 @@ Seluruh copy yang dihasilkan aplikasi memakai persona asisten resep yang profesi
 - Persona baru menggantikan sapaan pada prompt koki, balasan standar (`BLOCK`/`REVIEW`, kosong, galat), dan copy statis antarmuka. Alasan: persona yang setengah berubah lebih buruk daripada persona lama, karena pengguna melihat dua gaya dalam satu percakapan.
 - **OVERRIDE pemilik 25 Nov:** tidak ada batas panjang query. `MAX_QUERY_CHARS`, cabang awal `query_too_long`, `LONG_QUERY_REPLY`, dan tes/state terkait dihapus. Alasan: pemilik meminta query tidak dibatasi. Batas 200 kata tetap berlaku pada jawaban, bukan pada pertanyaan. Konsekuensi: query sangat panjang tetap lewat gate → retrieval → koki; bila model menolak, pengguna melihat copy galat standar.
 - Gunakan "saya" untuk asisten dan "Anda" untuk pengguna. Alasan: ini register profesional yang diminta pemilik; tidak memakai "kak", "kakak", "bung", atau panggilan sejenisnya.
-- Aturan klarifikasi ditaruh di prompt koki, bukan di regex keluaran. Alasan: ini perilaku generatif yang bergantung pada niat pertanyaan; daftar pola akan kaku dan mudah ketinggalan variasi.
+- Aturan klarifikasi ditaruh di prompt koki untuk variasi berbasis niat, tetapi permintaan persis "bantu saya pilih resep" tanpa kriteria dijawab deterministik dari empat butir sebelum retrieval. Alasan: kasus itu adalah chip UI dan tidak boleh menghasilkan kartu resep, bilah konteks, atau pemanggilan model hanya untuk mengulang copy yang sudah disetujui.
 - Bila pertanyaan meminta pilihan tanpa kriteria, jawaban meminta satu atau lebih detail: jenis masakan, bahan yang tersedia, atau selera. Alasan: asisten hanya mengetahui isi koleksi setelah pengguna memberi kriteria; menjanjikan pencarian boleh, menyatakan hasil terbaik belum boleh.
 - Kopi statis dan prompt diuji lewat tes yang sama dengan jalur produksi. Alasan: prompt yang berubah tanpa tes hanya berubah sampai sesi berikutnya di-compact.
-- Tidak mengubah retrieval, embedding, skema database, guardrail, atau runner evaluasi. Alasan: permintaan ini hanya menyentuh persona dan copy; menggabungkannya dengan perubahan retrieval menyamarkan sumber regresi.
+- Tidak mengubah retrieval, embedding, skema database, atau runner evaluasi; untuk permintaan pilih tanpa kriteria, retrieval justru dilewati. Instruksi dan label persona pada guardrail ikut diselaraskan. Alasan: guardrail yang masih menyebut "koki rumahan" bisa menolak jawaban profesional yang sah.
 - **Keputusan sementara:** label persona "Chef Rumahan" diganti "Asisten Resep" di header dan deskripsi. Alasan: "Chef Rumahan" membawa kesan akrab yang bertentangan dengan register baru. Jalur koreksi: bila `uiux` atau pemilik mempertahankan label lama, ganti hanya sapaannya, bukan seluruh copy.
 - **Keputusan uiux 25 Nov:** daftar contoh pertanyaan ikut disunting; semua permukaan memakai register profesional. Alasan: satu permukaan yang masih memakai persona lama membuat pengguna melihat dua gaya dalam satu percakapan.
 - **Keputusan uiux 25 Nov:** label persona "Chef Rumahan" diganti "Asisten Resep". Alasan: label lama membawa register akrab yang bertentangan dengan persona baru.
@@ -50,11 +50,11 @@ Seluruh copy yang dihasilkan aplikasi memakai persona asisten resep yang profesi
 
 ## Acceptance criteria
 
-- [ ] Tidak ada string "Kak", "kakak", atau "Kakak" di prompt koki, balasan standar, copy statis UI, dan contoh pada desain yang dipakai implementasi.
+- [ ] Tidak ada string "Kak", "kakak", "Kakak", atau "Koki" di prompt koki, balasan standar, instruksi dan label guardrail, copy statis UI, dan contoh pada desain yang dipakai implementasi.
 - [ ] Prompt koki memuat aturan eksplisit: minta detail dulu bila pengguna meminta pilihan tanpa kriteria, dan dilarang menyatakan satu resep paling pas sebelum kriteria itu ada.
-- [ ] Pertanyaan "bantu pilih yang pas" tanpa detail menghasilkan jawaban yang meminta detail dan tidak menyebut satu judul resep sebagai pilihan terbaik; dibuktikan lewat probe langsung ke `answer()` dengan koki atau stub yang mengikuti prompt.
+- [ ] Pertanyaan "bantu pilih yang pas" tanpa detail menghasilkan jawaban yang meminta detail dan tidak menyebut satu judul resep sebagai pilihan terbaik; dibuktikan lewat probe langsung ke `answer()` dengan koki atau stub yang mengikuti prompt. Permintaan persis "bantu saya pilih resep" tidak memanggil retrieval, mengembalikan `sources=()` dan `recipe_id=None`, serta tidak menampilkan kartu atau bilah konteks.
 - [ ] Pertanyaan resep spesifik dengan detail yang cukup tetap menghasilkan jawaban grounded dari koleksi; tidak ada perubahan pada kontrak `Answer`, route, atau bilah konteks.
-- [ ] Tidak ada batas panjang query: 50.000 karakter melewati gate, retrieval, dan pemanggilan chat; tidak ada `MAX_QUERY_CHARS`, `LONG_QUERY_REPLY`, `reason=query_too_long`, atau tes yang menuntut penolakan karena panjang.
+- [ ] Tidak ada batas panjang query: 50.000 karakter melewati gate, retrieval, dan pemanggilan chat; tidak ada `MAX_QUERY_CHARS`, `LONG_QUERY_REPLY`, `reason=query_too_long`, atau tes yang menuntut penolakan karena panjang. Bila jalur tanpa hasil menggema query, gema itu dipotong sehingga jawaban akhir tetap maksimal 200 kata.
 - [ ] Tes penuh repo lulus dan compileall bersih setelah perubahan copy.
 - [ ] Mockup desain diperbarui dengan copy profesional sebelum lane frontend menyentuh `ui/`.
 

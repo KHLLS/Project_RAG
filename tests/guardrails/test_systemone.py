@@ -199,7 +199,7 @@ def test_gate_output_reads_question_answer_and_context():
 
     decision = gate_output(
         "berapa lama diungkepnya?",
-        "Diungkep 3 jam, Kak.",
+        "Diungkep 3 jam.",
         "Rendang Sapi -- Ungkep daging 3 jam.",
         transport=transport,
         config=CONFIG,
@@ -207,7 +207,19 @@ def test_gate_output_reads_question_answer_and_context():
 
     state = transport.calls[0]["payload"]["state"]
     assert decision.verdict is Verdict.PASS
+    assert "JAWABAN ASISTEN RESEP:" in state
+    assert "JAWABAN KOKI" not in state
     assert "berapa lama diungkepnya?" in state
-    assert "Diungkep 3 jam, Kak." in state
+    assert "Diungkep 3 jam." in state
     assert "Ungkep daging 3 jam." in state
     assert systemone.OUTPUT_QUESTIONS["grounded"]["type"] == "noul"
+
+
+def test_persona_break_question_targets_the_professional_assistant():
+    instruction = systemone.OUTPUT_QUESTIONS["persona_break"]["instructions"]
+
+    assert '"Asisten Resep"' in instruction
+    assert "saya" in instruction and "Anda" in instruction
+    lowered = instruction.lower()
+    for retired in ("kak", "koki", "rumahan", "hangat"):
+        assert retired not in lowered

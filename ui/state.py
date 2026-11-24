@@ -26,6 +26,7 @@ from rag.answer import (
     ROUTE_REVIEW,
     Answer,
     is_discovery,
+    needs_clarification,
     should_use_context,
 )
 
@@ -51,7 +52,10 @@ SUGGESTIONS: tuple[str, ...] = (
     "Masak apa yang cepat",
 )
 EMPTY_SUGGESTIONS: tuple[str, ...] = (
-    "Bantu saya pilih resep",
+    # Design `persona-profesional-tanya-resep.md:139`: zero results keep the
+    # query-advice chips, led by the no-result example. The pick chip belongs to
+    # the empty-conversation state and must not come back here.
+    "Es krim",
     "Resep rendang daging sapi",
     "Masak apa yang cepat",
 )
@@ -91,7 +95,8 @@ class ChatState:
     request: Request | None = None
     # A18: classification of the turn on screen, kept after the answer lands so a
     # discovery turn hides the context bar in the idle/empty/guardrail/error
-    # states too, not only while loading.
+    # states too, not only while loading. A clarification turn (the pick chip)
+    # shares the flag: it also asks for criteria instead of naming a dish.
     turn_discovery: bool = False
 
     @property
@@ -117,9 +122,13 @@ def begin(state: ChatState, prompt: str) -> bool:
     # A12/A18: one helper each decides follow-up and discovery; the UI never
     # guesses from titles or causal words. A discovery turn never carries the
     # recipe on the table, because it asks for ideas instead of that dish.
+    # A pick request without criteria ("Bantu saya pilih resep") is answered
+    # deterministically before retrieval, so it must not ride on the old recipe
+    # either: the bar stays off while its four bullets load.
     discovery = is_discovery(text)
-    state.turn_discovery = discovery
-    uses_context = not discovery and should_use_context(text)
+    clarify = needs_clarification(text)
+    state.turn_discovery = discovery or clarify
+    uses_context = not discovery and not clarify and should_use_context(text)
     state.request = Request(text, state.last_recipe_id if uses_context else None)
     state.status = STATUS_LOADING
     return True
@@ -165,7 +174,8 @@ def context_bar_visible(state: ChatState) -> bool:
     A18: a discovery turn never uses the old recipe at all, so the bar stays off
     screen in every one of its states — loading, full, idle again, empty,
     guardrail and error. `turn_discovery` is the same `is_discovery` verdict the
-    turn was queued with, so a retry cannot change it.
+    turn was queued with, so a retry cannot change it. A clarification turn
+    shares the flag, so the pick chip behaves the same way.
     """
     if state.turn_discovery:
         return False

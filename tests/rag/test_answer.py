@@ -252,6 +252,27 @@ def test_a_50k_query_still_reaches_gate_retrieval_and_chat():
     assert result.route == ROUTE_PASS
 
 
+def test_a_50k_query_with_no_results_caps_the_answer_and_the_echo():
+    """Spec:57: the no-result echo is shortened so the final copy stays <200 words."""
+    calls, stubs = _stubs(None, recipes=[])
+    long_query = ("kata " * 9_999) + "katax"
+    assert len(long_query) == 50_000
+
+    result = answer(long_query, **stubs)
+
+    assert result.route == ROUTE_EMPTY
+    # The question itself is untouched on its way to gate and retrieval.
+    assert calls["gate_in"] == [long_query]
+    assert calls["retrieve"] == [{"query": long_query, "recipe_id": None}]
+    assert calls["chat"] == []
+    assert len(result.answer.split()) <= chef.MAX_WORDS == 200
+    assert "…" in result.answer
+    assert "katax" not in result.answer
+    assert result.answer.startswith(
+        'Saya sudah mencari di koleksi dan belum menemukan resep untuk "kata kata'
+    )
+
+
 def test_no_length_cap_symbol_remains_in_the_source():
     """`MAX_QUERY_CHARS`, `LONG_QUERY_REPLY`, `query_too_long` are gone (spec:57)."""
     removed = ("MAX_QUERY_CHARS", "LONG_QUERY_REPLY", "query_too_long")

@@ -1,4 +1,4 @@
-# Desain UI — Chatbot RAG Resep Rumahan (persona Chef Rumahan)
+# Desain UI — Chatbot RAG Resep Rumahan (persona Asisten Resep)
 
 Status: designed — gerbang `uiux` dipenuhi oleh file ini dan `docs/design/rag-chef-resep-indonesia.html`.
 Spec: `docs/specs/rag-chef-resep-indonesia.md` | Sprint: `docs/sprint/2026-W48.md`
@@ -6,7 +6,7 @@ Tanggal: 2026-11-24
 
 ## Arah desain
 
-Kertas dapur hangat + hijau herba; satu hal yang menonjol di layar adalah **jawaban yang bisa langsung dimasak**, bukan identitas bot. Persona "Chef Rumahan" hadir lewat bahasa ("Kak"), satuan asli resep, dan langkah bernomor — bukan lewat emoji, ilustrasi, atau warna cantik. **Delta 25 Nov:** sapaan dan label persona diganti mengikuti `docs/design/persona-profesional-tanya-resep.md`; token, bilah konteks, kartu resep, dan matriks state di file ini tidak berubah.
+Kertas dapur hangat + hijau herba; satu hal yang menonjol di layar adalah **jawaban yang bisa langsung dimasak**, bukan identitas bot. Persona "Asisten Resep" hadir lewat bahasa profesional ("saya"/"Anda"), satuan asli resep, dan langkah bernomor — bukan lewat emoji, ilustrasi, atau warna cantik. Riwayat: persona "Chef Rumahan" dengan sapaan "Kak" sudah diganti 25 Nov mengikuti `docs/design/persona-profesional-tanya-resep.md`; token, bilah konteks, kartu resep, dan matriks state di file ini tidak berubah.
 
 Dua keputusan yang mengikat:
 

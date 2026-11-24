@@ -3,12 +3,15 @@
 Order (spec A9, A10, A12, A15):
 1. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
    chef LLM call is made;
-2. retrieval, or the last recipe by id for a follow-up (only when
+2. an exact pick request without criteria ("bantu saya pilih resep") returns the
+   four-point clarification copy, with no retrieval, no chef call and no output
+   gate (persona spec);
+3. retrieval, or the last recipe by id for a follow-up (only when
    `should_use_context` says so), without query rewriting; a discovery question
    (A18) always takes normal retrieval and leaves `Answer.recipe_id` empty so
    the UI never stores a context the answer did not settle on;
-3. context plus citations, one chef chat call;
-4. guardrail output on the final answer, not per token.
+4. context plus citations, one chef chat call;
+5. guardrail output on the final answer, not per token.
 
 Failures are returned as a readable message with route `error`; no stack trace
 reaches the caller. Logs carry route, recipe ids, latency and prompt version,
@@ -38,6 +41,30 @@ ROUTE_REVIEW = "review"
 ROUTE_BLOCK = "block"
 ROUTE_EMPTY = "empty"
 ROUTE_ERROR = "error"
+
+# Spec `persona-profesional-tanya-resep`: the exact pick requests are UI chips,
+# so they are answered from copy before retrieval. Equality, not substring, so
+# "bantu saya pilih resep ayam" still goes to retrieval with its criterion.
+_CLARIFY_REQUESTS = frozenset(
+    {
+        "bantu saya pilih resep",
+        "bantu pilih resep",
+        "bantu saya pilih yang pas",
+        "bantu pilih yang pas",
+    }
+)
+
+
+def needs_clarification(question: str) -> bool:
+    """Whether the question is an exact request to pick without criteria.
+
+    Normalisation is lowercase plus trailing punctuation only; no regex and no
+    dish list. Equality against `_CLARIFY_REQUESTS` means any added criterion
+    ("bantu saya pilih resep ayam") stays a normal retrieval question.
+    """
+    text = (question or "").strip().lower().rstrip(" \t?!.,;:…")
+    return text in _CLARIFY_REQUESTS
+
 
 # A12: follow-up detection without an LLM, regex, or a dish list. Continuation
 # markers point at the recipe already on the table; a new-recipe marker wins
@@ -179,6 +206,16 @@ def answer(
         )
         return _finish(
             Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
+        )
+
+    if needs_clarification(text):
+        # Design: the exact pick request is copy, not a retrieval or LLM turn;
+        # no sources and no recipe id, so the UI keeps its context bar off.
+        logger.info(
+            "answer route=pass reason=clarification prompt=%s", chef.PROMPT_VERSION
+        )
+        return _finish(
+            Answer(chef.CLARIFY_REPLY, (), ROUTE_PASS, None, discovery=True), started
         )
 
     use_context = last_recipe_id is not None and should_use_context(text)
