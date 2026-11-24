@@ -7,7 +7,17 @@ exactly what the backend caller does not see.
 import pytest
 
 from rag import retrieve as retrieve_module
+from rag.embed import EmbeddingIncompleteError
 from rag.retrieve import CHUNK_LIMIT, RECIPE_LIMIT, SEARCH_SQL, group_recipes, retrieve
+
+
+@pytest.fixture(autouse=True)
+def complete_collection(monkeypatch):
+    """Default state: every chunk is embedded, so similarity tests are unblocked.
+
+    A test that wants the incomplete case overrides `count_pending` itself.
+    """
+    monkeypatch.setattr(retrieve_module.embed, "count_pending", lambda conn: 0)
 
 
 def row(recipe_id, chunk_type, distance, *, loves=0, title=None, content="isi"):
@@ -118,6 +128,58 @@ def test_retrieve_asks_for_twelve_chunks_then_adds_all_recipe_chunks(monkeypatch
     # ayam:1's steps were missing from the hits and come back from the fetch.
     assert [chunk.chunk_type for chunk in recipes[0].chunks] == ["bahan", "langkah"]
     assert recipes[0].distance == pytest.approx(0.10)
+
+
+def test_similarity_refuses_to_answer_while_embeddings_are_pending(monkeypatch):
+    monkeypatch.setattr(retrieve_module.embed, "count_pending", lambda conn: 1234)
+
+    def explode(*args, **kwargs):
+        raise AssertionError("pencarian tidak boleh jalan di atas koleksi setengah jadi")
+
+    monkeypatch.setattr(retrieve_module, "_embed_query", explode)
+    monkeypatch.setattr(retrieve_module, "_search", explode)
+
+    with pytest.raises(EmbeddingIncompleteError) as excinfo:
+        retrieve("resep rendang", conn=object())
+
+    message = str(excinfo.value)
+    assert "1234" in message
+    assert "python -m rag.embed" in message
+    assert "postgresql://" not in message
+
+
+def test_similarity_runs_when_every_chunk_is_embedded(monkeypatch):
+    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.0] * 384)
+    monkeypatch.setattr(
+        retrieve_module,
+        "_search",
+        lambda conn, vector, limit: [row("sapi:7", "bahan", 0.2)],
+    )
+    monkeypatch.setattr(retrieve_module, "_fetch_chunks", lambda conn, ids: [])
+
+    recipes = retrieve("resep rendang", conn=object())
+
+    assert recipes[0].recipe_id == "sapi:7"
+
+
+def test_follow_up_path_does_not_consult_embedding_completeness(monkeypatch):
+    def explode_count(conn):
+        raise AssertionError("jalur recipe_id tidak membaca indeks vektor, tak perlu gate")
+
+    monkeypatch.setattr(retrieve_module.embed, "count_pending", explode_count)
+    monkeypatch.setattr(
+        retrieve_module,
+        "_fetch_chunks",
+        lambda conn, recipe_ids: [
+            row("sapi:7", "bahan", None),
+            row("sapi:7", "langkah", None),
+        ],
+    )
+
+    recipes = retrieve("berapa lama diungkepnya?", recipe_id="sapi:7", conn=object())
+
+    assert recipes[0].recipe_id == "sapi:7"
+    assert recipes[0].distance is None
 
 
 def test_follow_up_uses_recipe_id_without_embedding_or_search(monkeypatch):

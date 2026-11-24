@@ -48,6 +48,22 @@ WHERE id = %s
 Logger = Callable[[str], Any]
 
 
+class EmbeddingIncompleteError(RuntimeError):
+    """Similarity search was asked for while chunks still have no vector.
+
+    A partially embedded collection answers from a fraction of the recipes
+    without failing, so retrieval refuses instead. The message carries the count
+    and the fix, never the DSN.
+    """
+
+    def __init__(self, pending: int) -> None:
+        self.pending = pending
+        super().__init__(
+            f"Masih ada {pending} chunk tanpa embedding. Jalankan "
+            "python -m rag.embed sampai selesai sebelum bertanya."
+        )
+
+
 def load_model(name: str = MODEL_NAME) -> Any:
     """Load the embedding model with the token window the chunks were cut for."""
     from sentence_transformers import SentenceTransformer
@@ -85,6 +101,18 @@ def count_pending(conn: Any) -> int:
         cursor.execute(COUNT_SQL, (EMBEDDING_DIM,))
         row = cursor.fetchone()
     return int(row[0])
+
+
+def ensure_embedded(conn: Any) -> None:
+    """Raise `EmbeddingIncompleteError` unless every chunk carries a 384-dim vector.
+
+    Retrieval calls this before touching the vector index: a half-built index
+    silently ranks from a subset, which reads like a wrong answer rather than a
+    setup problem.
+    """
+    pending = count_pending(conn)
+    if pending > 0:
+        raise EmbeddingIncompleteError(pending)
 
 
 def embed_pending(

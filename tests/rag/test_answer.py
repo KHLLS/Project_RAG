@@ -6,6 +6,7 @@ from guardrails import systemone
 from prompts import chef
 from rag.answer import ROUTE_BLOCK, ROUTE_EMPTY, ROUTE_ERROR, ROUTE_PASS, ROUTE_REVIEW, answer
 from rag.db import DatabaseError
+from rag.embed import EmbeddingIncompleteError
 from rag.retrieve import Chunk, Recipe
 from rag.transport import KenariError
 
@@ -172,6 +173,23 @@ def test_retrieval_failure_returns_readable_message():
 
     assert result.route == ROUTE_ERROR
     assert "database resep" in result.answer
+
+
+def test_incomplete_embeddings_return_readable_error_route():
+    calls, stubs = _stubs(None)
+
+    def blocked_retrieve(query, recipe_id=None):
+        raise EmbeddingIncompleteError(1000)
+
+    stubs["retrieve_fn"] = blocked_retrieve
+    result = answer("resep rendang", **stubs)
+
+    assert result.route == ROUTE_ERROR
+    assert "1000" in result.answer
+    assert "python -m rag.embed" in result.answer
+    assert "Traceback" not in result.answer
+    assert result.sources == ()
+    assert calls["chat"] == []
 
 
 def test_no_recipe_returns_empty_state_without_llm_call():

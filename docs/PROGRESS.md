@@ -42,6 +42,14 @@
 - Pemeriksaan lanjutan menemukan tabel `chunks` masih kosong: `select count(*), count(embedding) from chunks` → `(0, 0)`. Ini bukan bug lane `ai-eng`; tahap memuat chunk belum pernah dijalankan. Lane `data` sedang menulis `ingest/load.py`.
 - Tidak ada API HTTP yang dibuat: desain UI menentukan Streamlit memanggil `answer()` langsung. Menambah FastAPI/uvicorn ditolak karena stdlib + pemanggilan langsung sudah cukup untuk sprint ini.
 
+## 24 Nov 2026 — reviewer menolak rollback migrasi 002
+
+- Reviewer Hermes membaca `002_embedding_nullable.sql`, `002_embedding_nullable.down.sql`, dan `tests/ingest/test_migrations.py`, lalu menutup dengan `Verdict: fix dulu` (session `@session:reviewer/local-92843efd84120da3c7efb14cd33a180a7c009d530962850613f95c9cb7c007e7`). DDL `DROP NOT NULL` sendiri aman: HNSW tidak mengindeks NULL dan `rag.retrieve` sudah memfilter.
+- Temuan 1 — gerbang belum ada: embed yang berhenti di 1.000 dari 29.610 chunk membuat retrieval menjawab dari sebagian koleksi tanpa error. `NEEDS: ai-eng` — gate kelengkapan di jalur similarity.
+- Temuan 2 — rollback berbahaya: `DELETE ... WHERE embedding IS NULL` lalu `SET NOT NULL` bisa menghapus 19.610 baris teks bila embed baru separuh, dan commit per batch di loader bisa menyisipkan NULL setelah `DELETE`. `RAISE NOTICE` bukan perlindungan. `NEEDS: data` — rollback transaksional yang menolak jalan bila masih ada NULL.
+- Temuan 3 — tes masih tekstual: enam tes hanya mencocokkan substring SQL, tidak membuktikan atomicitas atau kelengkapan vektor. `NEEDS: data/ai-eng` — kuatkan asersi dan tambah pengujian gerbang.
+- Keputusan lead: rollback tidak menghapus data; ia harus menolak berjalan sampai `rag.embed` selesai. Migrasi 002 BELUM di-apply ke database. Dua lane sedang memperbaiki sesuai verdict.
+
 ## Langkah berikutnya
 
 1. Lane `data`: `ingest/load.py` masuk akun; lead review diff lalu menjalankan load ke `nlp-pgvector` (target 14.805 baris / 29.610 chunk, 0 held-out bocor).

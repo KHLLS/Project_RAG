@@ -7,6 +7,11 @@ only ordering key is cosine distance (`embedding <=> query`).
 
 `retrieve(query, recipe_id=…)` serves follow-up questions (A12): the last recipe
 is fetched by id, without embedding the query or rewriting it.
+
+Similarity search runs only on a finished index: `embed.ensure_embedded` is
+checked before the query is embedded, so a partial `python -m rag.embed` run
+fails loudly instead of answering from a subset of the collection. The
+`recipe_id` path reads rows by id, so it skips that gate.
 """
 
 from __future__ import annotations
@@ -81,8 +86,12 @@ def retrieve(
     """Return up to three recipes for `query`, each with all of its chunks.
 
     With `recipe_id`, the follow-up path is taken: those chunks are fetched by
-    id and no query embedding or similarity search happens. If the id no longer
-    exists, retrieval falls back to the similarity path.
+    id and no query embedding or similarity search happens, so the embedding
+    gate is skipped. If the id no longer exists, retrieval falls back to the
+    similarity path, gate included.
+
+    Raises `embed.EmbeddingIncompleteError` on the similarity path while any
+    chunk is still without an embedding.
     """
     owns_conn = conn is None
     if owns_conn:
@@ -93,6 +102,7 @@ def retrieve(
             if rows:
                 return _recipes_from_rows(rows, limit=1)
 
+        embed.ensure_embedded(conn)
         vector = _embed_query(query)
         hits = _search(conn, vector, CHUNK_LIMIT)
         top = group_recipes(hits, RECIPE_LIMIT)

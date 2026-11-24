@@ -73,6 +73,8 @@ Kolom `Ingredients` dan `Steps` di-ingest sebagai dua potongan terpisah per rese
 
 Invariant: untuk satu `recipe_id`, kombinasi `chunk_type` tidak duplikat.
 
+Kolom `embedding` boleh NULL setelah `ingest.load` dan sebelum `rag.embed` berjalan. Ini bukan data hilang: loader hanya menulis teks dan metadata, lalu embedding ditulis sebagai tahap kedua. Migrasi 002 menghapus `NOT NULL` dari migrasi 001 yang sudah di-apply; jangan mengubah 001.
+
 ### Kontrak guardrail
 
 | Arah | Pertanyaan | Jenis | Dipakai untuk |

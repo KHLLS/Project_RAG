@@ -25,6 +25,7 @@ from prompts import chef
 from . import client, retrieve as retrieve_module
 from .config import ConfigError
 from .db import DatabaseError
+from .embed import EmbeddingIncompleteError
 from .transport import KenariError
 
 logger = logging.getLogger(__name__)
@@ -102,6 +103,10 @@ def answer(
 
     try:
         recipes = retrieve_fn(text, recipe_id=last_recipe_id)
+    except EmbeddingIncompleteError as exc:
+        # Setup problem, not a user problem: say what is missing and how to fix it.
+        logger.warning("answer route=error stage=retrieve pending=%d", exc.pending)
+        return _finish(Answer(str(exc), (), ROUTE_ERROR, None), started)
     except (DatabaseError, KenariError) as exc:
         logger.warning("answer route=error stage=retrieve error=%s", type(exc).__name__)
         return _finish(Answer(str(exc), (), ROUTE_ERROR, None), started)
