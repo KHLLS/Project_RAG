@@ -152,6 +152,6 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 - [x] Data termuat: 29.610 chunk, 14.805 resep, 0 embedding NULL, semua vektor 384 dimensi, 0 judul held-out bocor.
 - [ ] `production.hit_rate >= 0,70` — terukur **0,72** (18/25, top-3), `spec @5 = 0,76`, seed dan fraksi dibaca langsung dari `ingest.load.SEED` / `ingest.load.HELDOUT_FRACTION`, selector EXACT, hit Jaccard 0,50, sesudah dedupe A19 dan DDL 003.
   - Perintah: `./.venv/Scripts/python.exe "C:/Users/kahli/AppData/Local/hermes/profiles/lead/cache/scratch/run_recall_production.py"` — JSON lengkap: `recall_final_245.txt` di folder scratch yang sama (local-only, bukan artefak repo).
-  - Angka ini belum dipakai sebagai bukti lulus sebelum `reviewer` memberi verdict; ambang tidak diturunkan. **0,167** adalah `spec.hit_rate @5` baseline vektor murni dan tetap hanya pembanding; lihat OPEN-7.
+  - Bukti ini masuk commit `fd36727` (`feat(rag,ui,evals): discovery turns, title dedupe, recall evidence and reviewer fixes`); reviewer perlu menutup tujuh temuan sebelumnya sebelum angka dipakai sebagai bukti lulus. Ambang tidak diturunkan. **0,167** adalah `spec.hit_rate @5` baseline vektor murni dan tetap hanya pembanding; lihat OPEN-7.
 - [ ] DeepEval faithfulness `>= 0,80` — belum dijalankan; paket belum ada di `requirements.txt`.
 - [ ] Guardrail output lima pasangan grounded/ungrounded — belum dijalankan sebagai rangkaian berlabel; satu smoke test nyata menghasilkan `REVIEW` pada query rendang.
