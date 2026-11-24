@@ -33,8 +33,8 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 | Orkestrasi | LangChain (Python) |
 | Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 dim, L2, 128 token |
 | Vector store | PostgreSQL + pgvector, cosine, HNSW |
-| LLM koki | `openai/gpt-4o-mini` lewat OpenRouter (`OPEN-1`) |
-| Guardrail | System One / Jev lewat OpenRouter, `typesafe-sdk` (`OPEN-2`, `OPEN-3`) |
+| LLM koki | route `kenari-free` lewat Kenari chat completions (`OPEN-1`) |
+| Guardrail | System One `clef:free` lewat Kenari (`OPEN-2`, `OPEN-3`) |
 | UI | Streamlit (belum ditulis; menunggu sprint 2) |
 | Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |
 | Data prep | Python stdlib `csv` + Kaggle CLI |
@@ -60,4 +60,4 @@ Jangan menaruh `<password>` asli di file yang masuk git.
 
 UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
 
-Prasyarat lingkungan yang masih dibutuhkan pemilik: kunci OpenRouter di environment. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector.
+Prasyarat lingkungan sudah terisi: `PG_DSN` ada di environment sesi kerja, `KENARI_API_KEY` dan `KENARI_BASE_URL` ada di `.env` yang di-`gitignore`. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter dan TypeSafe sudah dibatalkan; lihat `docs/adr/0001-kenari-as-single-gateway.md`.

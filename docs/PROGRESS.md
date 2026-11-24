@@ -14,7 +14,7 @@
 - Verifikasi lead memakai `.venv` proyek: `9 passed`; 15.641 baris; 836 held-out; 14.805 baris ter-index → 29.610 chunk, 29.610 pasangan (`recipe_id`, `chunk_type`) unik; 0 judul held-out bocor; 0 `source_url` kosong; 0 konten melebihi 128 token memakai stub hitung kata; 0 konten tanpa prefiks judul.
 - 1.503 chunk dipangkas ekornya dan ditandai `truncated` (A17). Dampaknya belum diuji lewat recall@5 karena pgvector belum aktif.
 - Angka yang dipakai adalah hasil hitung lead di atas, bukan angka sementara di log lane.
-- NEEDS: owner container pgvector aktif + DSN lewat environment; kunci OpenRouter untuk langkah berikutnya.
+- NEEDS lama sudah gugur: container aktif dan kunci gateway tersedia. Yang masih terbuka: `OPEN-1` model koki final dan `OPEN-3` ambang guardrail.
 - Reviewer Hermes memberi `Verdict: ship` (3 axis: held-out global, chunk/migration, rollback) dengan tiga temuan kecil: judul >128 token menghilangkan body, `truncated` belum masuk `report`, dan versi pgvector belum dicek sebelum indeks HNSW. Perbaikannya dikirim ke lane `data` sebagai brief terpisah; ini bukan perubahan cakupan.
 - Perbaikan reviewer sudah masuk commit `31483e5` (`fix(data): handle oversized titles, report truncation, guard pgvector version`). Lead verifikasi ulang: `11 passed`; `report` memuat `truncated: 1503`; 29.610 chunk unik; 0 body kosong; 0 konten >128 token (stub hitung kata); 0 judul held-out bocor. Migrasi masih belum dijalankan karena tidak ada DSN.
 
@@ -25,10 +25,17 @@
 - Verifikasi database: ekstensi `vector 0.8.7`; tabel `chunks` memiliki `embedding vector(384)`, indeks `chunks_embedding_hnsw_idx` memakai `vector_cosine_ops`, serta constraint unik `(recipe_id, chunk_type)` dan check `chunk_type`.
 - Alamat database hanya ada di variabel environment `PG_DSN` pada sesi ini. Nilainya tidak ditulis ke repo, README, atau chat.
 
+## 24 Nov 2026 — gateway LLM jadi Kenari
+
+- Pemilik membatalkan OpenRouter dan menaruh `KENARI_API_KEY` serta `KENARI_BASE_URL` di `.env` repo yang sudah di-`gitignore`. Kunci tidak pernah ditempel di chat atau commit. API OpenCode yang dipakai lane tetap terpisah dari kunci aplikasi.
+- Spesifikasi diperbarui: koki memakai route `kenari-free` lewat chat completions; guardrail memakai System One `clef:free` lewat Kenari. Tidak ada `typesafe-sdk` dan tidak ada kunci TypeSafe. Fallback guardrail tidak dinyalakan secara default (`OPEN-2`).
+- Probe live 24 Nov memakai kunci dari `.env`: model System One yang tersedia `clef`, `clef-flash:free`, `clef-omni:free`, `clef:free`; panggilan `clef:free` mengembalikan `noul = 0,993`, `input_tokens = 38`, `output_tokens = 0`. Base URL dibaca `https://kenari.id/v1` setelah membuang komentar inline.
+- Istilah baru dicatat di `GLOSSARY.md`; alasan perpindahan gateway ditulis di `docs/adr/0001-kenari-as-single-gateway.md`. `pm` menyelaraskan sprint.
+
 ## Langkah berikutnya
 
-1. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector memakai `PG_DSN` dari environment; selaraskan dengan kontrak `chunks`.
-2. Lane `ai-eng`: retrieval + `answer()` setelah tabel terisi; lead verifikasi angka recall/faithfulness.
+1. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector memakai `PG_DSN`, lalu retrieval + `answer()` memakai klien Kenari dari kontrak `chunks`.
+2. Lead verifikasi angka recall/faithfulness dan dua arah guardrail.
 3. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
 
-Prasyarat pemilik yang masih terbuka: kunci OpenRouter di environment (`OPENROUTER_API_KEY`). API OpenCode yang dipakai lane sudah tersedia dan terpisah dari kunci aplikasi.
+Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah keputusan `OPEN-1` dan `OPEN-3`.

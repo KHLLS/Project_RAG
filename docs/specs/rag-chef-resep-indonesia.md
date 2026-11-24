@@ -1,6 +1,6 @@
 # Chatbot RAG Resep Rumahan Indonesia
 
-Status: designed (scope pm 24 Nov; desain uiux 24 Nov sudah diverifikasi lead)
+Status: designed (scope pm 24 Nov; desain uiux 24 Nov diverifikasi lead; gateway LLM diperbarui 24 Nov)
 Pemilik: lead (Hermes)
 Tanggal: 2026-11-24
 
@@ -23,7 +23,7 @@ Orang punya 15.641 resep rumahan Indonesia dari Cookpad dalam delapan file CSV p
 
 ## Solution
 
-Kolom `Ingredients` dan `Steps` di-ingest sebagai dua potongan terpisah per resep, di-embed dengan model multilingual ke pgvector, lalu diberikan ke LLM sebagai konteks. Sebelum dan sesudah LLM, pesan disaring oleh model keputusan cepat (System One / Jev) yang menghasilkan probabilitas terkalibrasi; aturan ambang batas hidup di kode, bukan di prompt. Antarmukanya Streamlit. Kualitas diukur dengan recall@5 lewat SQL dan DeepEval faithfulness.
+Kolom `Ingredients` dan `Steps` di-ingest sebagai dua potongan terpisah per resep, di-embed dengan model multilingual ke pgvector, lalu diberikan ke LLM sebagai konteks. Sebelum dan sesudah LLM, pesan disaring oleh model keputusan cepat System One `clef:free` di Kenari yang menghasilkan probabilitas terkalibrasi; aturan ambang batas hidup di kode, bukan di prompt. Antarmukanya Streamlit. Kualitas diukur dengan recall@5 lewat SQL dan DeepEval faithfulness.
 
 ## User stories
 
@@ -46,8 +46,8 @@ Kolom `Ingredients` dan `Steps` di-ingest sebagai dua potongan terpisah per rese
 - **A4 — Judul di-prefix ke setiap potongan sebelum di-embed.** Alasan: kata kunci hidangan harus punya bobot di kedua potongan, bukan hanya di potongan bahan.
 - **A5 — Retrieval mengembalikan resep, bukan potongan.** Potongan diambil sebanyak 12, digrup per `recipe_id`, lalu 3 resep teratas diambil beserta seluruh potongannya. Alasan: kalau tidak digrup, lima potongan teratas bisa berasal dari lima resep berbeda yang semuanya bagian bahan, sehingga langkah masak hilang dari konteks.
 - **A6 — Tidak ada split `train`/`validation` di sumber baru; 5% baris per kategori disisihkan sebagai held-out untuk evaluasi dan tidak di-index, dengan pengelompokan berdasarkan judul ternormalisasi.** Alasan: evaluasi yang memakai data yang sama dengan index hanya mengukur hafalan, dan 1.547 judul ternyata berulang (maksimal 87 kali) sehingga split per baris membocorkan judul yang sama ke index. Jebakan: seluruh baris dengan judul sama harus masuk ke satu sisi split; seed tetap dan daftar held-out dicatat, atau angka recall berubah tiap ingest.
-- **A7 — LLM koki lewat OpenRouter dengan model `openai/gpt-4o-mini`.** Alasan: satu kunci OpenRouter sudah dipakai untuk gateway AI, biaya rendah, dan Bahasa Indonesia memadai untuk domain resep. Nilai final model ada di `OPEN-1`.
-- **A8 — Guardrail memakai System One (Jev) lewat OpenRouter, bukan LLM kedua.** Alasan: satu request menghasilkan beberapa jawaban bertipe dengan probabilitas terkalibrasi dalam 70–500 ms; pengaturan: `TYPESAFE_BASE_URL=https://openrouter.ai/api` dan `TYPESAFE_API_KEY=<kunci OpenRouter>`. Alasan memakai kunci yang sudah ada: tidak ada kunci TypeSafe terpisah. Identifier model final ada di `OPEN-2`.
+- **A7 — LLM koki lewat Kenari dengan route `kenari-free` lewat `/v1/chat/completions`.** Alasan: pemilik membatalkan OpenRouter 24 Nov dan kunci Kenari sudah ada di `.env`; route gratis bawaan menjaga biaya Rp0 sebelum model final dipilih. Jebakan: `kenari-free` adalah route, bukan model tetap, jadi versi jawaban bisa berganti; nilai final ada di `OPEN-1`.
+- **A8 — Guardrail memakai System One `clef:free` lewat `POST {KENARI_BASE_URL}/systemone`, bukan SDK TypeSafe dan bukan LLM kedua.** Alasan: endpoint System One Kenari menerima `state` dan pertanyaan bertipe (`noul`, `score`) dengan probabilitas terkalibrasi; model gratis Rp0. Pengaturan: `KENARI_API_KEY` dan `KENARI_BASE_URL` dari `.env` yang sudah di-`gitignore`. Jebakan: `/v1/systemone` menolak model chat, jadi jangan memakai `kenari-free` untuk guardrail. Probe live 24 Nov: `noul = 0,993`, `input_tokens = 38`, `output_tokens = 0`. Fallback tidak dinyalakan secara default; pertanyaannya ada di `OPEN-2`.
 - **A9 — Ambang batas guardrail disimpan sebagai konstanta di kode, bukan di prompt.** Alasan: aturan yang ditulis di prompt bisa diajak negosiasi oleh jailbreak; angka di kode bisa diuji dan di-tuning. Jebakan: jangan mengambil keputusan dari `confidence` — itu mengukur konsentrasi distribusi, bukan keselamatan tindakan. Gate memakai nilai `noul`/`score`.
 - **A10 — Verdict `REVIEW` menghasilkan jawaban standar tanpa LLM judge.** Alasan: domain resep berisiko rendah, dan ini menjaga janji biaya tetap murah. Jebakan: jawaban standar harus menyebut alasan umum dan jalan keluar (minta pertanyaan resep lain), atau pengguna mengira aplikasi rusak.
 - **A11 — Persona koki memakai opsi "Chef Rumahan"** (hangat, memanggil "Kak", satuan asli resep, langkah bernomor, maksimal 200 kata, dan larangan mengarang bila konteks kosong). Alasan: persona lebih dulu; aturan keamanan sudah berada di lapisan terpisah sehingga persona tidak perlu mengandung duplikat aturan.
@@ -89,8 +89,8 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 
 ### Prasyarat
 
-- Container pgvector sudah berjalan — operasi container ada di pemilik, lead tidak menyalakan service lokal berat.
-- Kunci OpenRouter tersedia di environment; tidak ada kunci TypeSafe terpisah.
+- Container `nlp-pgvector` sudah berjalan di port host `5433`; alamat koneksi dibaca dari `PG_DSN` di environment sesi kerja. Docker Desktop tetap tidak dinyalakan atau dimatikan lead.
+- Kunci dan base URL Kenari ada di `.env` repo yang di-`gitignore`: `KENARI_API_KEY` dan `KENARI_BASE_URL`. Baris base URL memuat komentar inline `# openAI compatible`, jadi pembaca `.env` wajib membuang bagian setelah `#` sebelum dipakai sebagai URL. Tidak ada `OPENROUTER_API_KEY`, `TYPESAFE_API_KEY`, atau SDK TypeSafe.
 - Model embedding bisa diunduh dari Hugging Face.
 - Dataset sudah diunduh dan diekstrak ke `data/raw/` pada 24 Nov lewat Kaggle CLI: **8 CSV, 15.641 baris**, header `Title,Ingredients,Steps,Loves,URL`, nol baris dengan kolom kosong. Catatan: endpoint HTTP langsung tetap 404; yang berhasil adalah CLI dengan token yang diperbarui pemilik.
 - Repo sudah ber-`git` sejak 24 Nov; commit lokal pertama `770d3a3` berisi dokumen, mockup, dan kontrak lane. Kode belum ada.
@@ -121,12 +121,13 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 - Fine-tuning embedding, model reranker, dan query-rewriting — ditunda sampai angka recall@5 gagal mencapai target di atas.
 - Streaming token dan LLM judge untuk `REVIEW` — ditolak pada sprint ini oleh A15 dan A10.
 - Autentikasi, multi-pengguna, dan deploy produksi — ini prototipe lokal.
-- Operasi container dan penyalakan service lokal — pemilik yang melakukan.
+- Menyalakan atau mematikan Docker Desktop — tetap pemilik. Container `nlp-pgvector` sudah dibuat lead 24 Nov atas permintaan pemilik; operasi container lain tetap atas permintaan.
 
 ## OPEN
 
-- **OPEN-1** — Model final LLM koki di OpenRouter. Default konservatif: `openai/gpt-4o-mini`. Jalur koreksi: ganti satu konfigurasi model bila kualitas Bahasa Indonesia tidak memadai pada 25 query evaluasi.
-- **OPEN-2** — Identifier model Jev di OpenRouter. Dokumentasi OpenRouter menampilkan `jev-1.13`, situs TypeSafe menyebut 1.14 sebagai versi saat ini. Default: alias `jev-latest` lewat SDK yang diarahkan ke OpenRouter; jika ditolak, ambil identifier dari Models API sebelum mengubah kode.
+- **OPEN-1** — Model final LLM koki. Default konservatif: route `kenari-free` lewat `/v1/chat/completions`. Jalur koreksi: ganti satu konfigurasi model bila kualitas Bahasa Indonesia tidak memadai pada 25 query evaluasi.
+- **OPEN-2** — Apakah guardrail boleh fallback ke `clef-omni:free` lalu `clef-flash:free` bila `clef:free` gagal? Default konservatif: tidak, `REVIEW` + jawaban standar bila model tidak melayani. Jalur koreksi: pemilik mengizinkan rantai gratis, lalu ubah satu konfigurasi dan uji ulang dua arah (serangan tertahan, pertanyaan resep sah lolos).
 - **OPEN-3** — Nilai ambang `off_topic`, `jailbreak`, `grounded`, dan `severity`. Default: ambang konservatif yang memprioritaskan `BLOCK`, lalu dituning pada himpunan contoh berbahasa Indonesia berlabel sebelum review.
+- **TERTUTUP — OPEN-6** — OpenRouter dibatalkan pemilik 24 Nov. Koki dan guardrail memakai Kenari; tidak ada kunci OpenRouter atau TypeSafe yang dipakai aplikasi ini.
 - **TERTUTUP — OPEN-4** — Diukur dari file aktual: 8 CSV (`ayam`, `ikan`, `kambing`, `sapi`, `tahu`, `telur`, `tempe`, `udang`), 15.641 baris. Angka 7 kategori / 14.000 di deskripsi Kaggle tidak dipakai.
 - **TERTUTUP — OPEN-5** — Download berhasil lewat Kaggle CLI dengan token terbaru; file ada di `data/raw/`. Pemilik akan mencabut token setelah unduhan.
