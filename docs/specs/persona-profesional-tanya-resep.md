@@ -1,6 +1,6 @@
 # Persona profesional Tanya Resep
 
-Status: approved (pm 25 Nov: Sprint 2 / 30 Nov sampai 4 Des, P2; uiux 25 Nov menutup desain dan mockup; reviewer putaran ketiga 25 Nov `Verdict: ship`, session `local-71c83700bddf31efdc4de224f0fba75f7b5ba3dae09e400a1d8abfd932297f00`)
+Status: shipped (pm 25 Nov: Sprint 2 / 30 Nov sampai 4 Des, P2; uiux 25 Nov menutup desain dan mockup; reviewer putaran ketiga 25 Nov `Verdict: ship`, session `local-71c83700bddf31efdc4de224f0fba75f7b5ba3dae09e400a1d8abfd932297f00`; pemilik 25 Nov memberi perintah ship; lead menutup gerbang pada commit `edf6d9a`)
 Pemilik: lead (Hermes)
 Tanggal: 2026-11-25
 Spec induk: `docs/specs/rag-chef-resep-indonesia.md` (A11 masih berlaku kecuali diganti di sini)

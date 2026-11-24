@@ -260,3 +260,9 @@ Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
 - Dua saran non-blocker: kalimat persona lama di Problem spec induk dan pengulangan tiga frozenset di `rag/answer.py`. Lead menutup yang pertama untuk konsistensi narasi; yang kedua dicatat sebagai perbaikan opsional, bukan syarat ship.
 - Spec persona dinaikkan ke `approved` dan sprint W49 mengikuti. Lead tidak merge atau push; manusia pemilik repo yang melakukan itu.
 - QA demo langsung 25 Nov: persona "Asisten Resep" tanpa "Kak"; chip "Bantu saya pilih resep" menghasilkan empat butir tanpa kartu/bilah; setelah itu "berapa lama diungkepnya?" menampilkan bilah "Rendang daging sapi" lagi dan menjawab dari konteks lama. Health `200`, port 8501 `LISTENING`.
+
+### 25 Nov 2026 — perintah ship pemilik
+
+- Pemilik mengirim "ship" setelah menerima laporan bahwa reviewer putaran ketiga memberi `Verdict: ship` dan spec sudah `approved`. Gerbang terakhir ditutup: status spec persona berubah dari `approved` menjadi `shipped`; sprint W49 mengikuti.
+- Verifikasi ulang sebelum penutupan: `pytest -q` → **318 passed in 4.80s**, `compileall` → `COMPILEALL_OK`, working tree bersih sebelum patch docs. Kode tidak disentuh lagi pada langkah ini.
+- Lead tidak merge dan tidak push. Semua commit kode sudah berada di `main` lokal; repo belum memiliki remote. Keputusan integrasi ke remote tetap milik pemilik.
