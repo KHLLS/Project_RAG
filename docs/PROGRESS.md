@@ -79,11 +79,19 @@
 - Satu catatan reviewer: masih ada jendela teoretis bila load atau embed berjalan bersamaan dengan server, karena baris NULL bisa masuk setelah `count_pending` sebelum `_search`. Ini bukan alur deploy saat ini, jadi tidak diperbaiki sekarang. Pantau bila reload tanpa downtime dipakai.
 - Proses embed dilaporkan `EXIT=0` dengan baris akhir `embed: selesai, 29610 chunk ditulis`. Ini mengunci angka yang sebelumnya hanya terlihat dari query database.
 
+## 24 Nov 2026 — reviewer hybrid: fix dulu
+
+- Reviewer menolak perubahan hybrid untuk sementara (session `@session:reviewer/local-705312018b3f1d349a01fbc7c7a03ab888444d1702e488aeb0b19ee2844e4e45`). Tiga temuan dibuka:
+  1. `group_recipes` masih mengurutkan resep dengan jarak vektor, jadi skor hibrida hanya memilih 12 chunk dan tidak menentukan urutan tiga resep.
+  2. `evals/recall.py` memakai `top_k=5` padahal produksi mengembalikan tiga resep; seed selain 42 juga berisiko memakai judul yang ternyata ada di indeks.
+  3. Tes 158 passed belum menjalankan SQL ke Postgres. Komentar migrasi 003 juga salah mengklaim GIN dipakai oleh `similarity()` di `ORDER BY`; tanpa predikat `%` query tetap memindai baris.
+- Lead mengirim dua lane perbaikan: `ai-eng` untuk urutan skor, dua angka recall (produksi dan spec), dan pengaman seed; `data` untuk mengoreksi klaim indeks. DDL 003 masih belum di-apply.
+
 ## Langkah berikutnya
 
-1. `pm` sudah memutuskan `OPEN-7` 24 Nov: hybrid lexical+vektor, owner lead, due 25 Nov 17.00. Lane `data` menyiapkan migrasi `pg_trgm`, lane `ai-eng` menyiapkan skor hibrida dan pengukur recall.
-2. Setelah reviewer `Verdict: ship` untuk migrasi 003, lead meng-apply DDL lalu menjalankan ulang 136 tes dan evaluasi 24 query held-out.
-3. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel pindah ke sprint 2 sesuai keputusan `pm`.
+1. Dua lane perbaikan reviewer hybrid selesai, lalu reviewer diundang lagi. DDL 003 belum di-apply sampai `Verdict: ship`.
+2. Setelah ship: lead meng-apply 003, menjalankan `EXPLAIN` untuk membuktikan profil query, lalu evaluasi 25 judul held-out dengan dua angka: produksi (tiga resep) dan spec (`top_k=5`).
+3. Angka recall terakhir dicatat apa adanya. Bila masih di bawah 0,70, kegagalan hybrid dilaporkan ke `pm` untuk gerbang scope berikutnya.
 4. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
 
 Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
