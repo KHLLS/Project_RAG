@@ -32,10 +32,21 @@
 - Probe live 24 Nov memakai kunci dari `.env`: model System One yang tersedia `clef`, `clef-flash:free`, `clef-omni:free`, `clef:free`; panggilan `clef:free` mengembalikan `noul = 0,993`, `input_tokens = 38`, `output_tokens = 0`. Base URL dibaca `https://kenari.id/v1` setelah membuang komentar inline.
 - Istilah baru dicatat di `GLOSSARY.md`; alasan perpindahan gateway ditulis di `docs/adr/0001-kenari-as-single-gateway.md`. `pm` menyelaraskan sprint.
 
+## 24 Nov 2026 — inti RAG dan guardrail dari lane `ai-eng`
+
+- Lane `ai-eng` selesai tanpa commit. File baru: `rag/{config,transport,client,db,embed,retrieve,answer}.py`, `guardrails/systemone.py`, `prompts/chef.py`, serta tes di `tests/rag/` dan `tests/guardrails/`.
+- Lead verifikasi: `python -m pytest -q` → `71 passed` (60 tes baru + 11 tes ingest lama). Tidak ada literal kredensial di berkas baru; kunci dibaca dari `.env`/environment dan tidak masuk log.
+- Kontrak final: `answer(query, last_recipe_id=None, *, retrieve_fn=…, chat_fn=…, gate_in_fn=…, gate_out_fn=…) -> Answer(answer, sources, route, recipe_id)` dengan route `pass|review|block|empty|error`. `retrieve(query, *, recipe_id=None, conn=None)` mengembalikan maksimal 3 resep dari 12 chunk terdekat; ranking hanya cosine distance, `loves` tidak dipakai.
+- Probe live `clef:free` lewat kode lane: pertanyaan resep `PASS`, jailbreak `BLOCK` (`jailbreak = 0,9864`), bahan karangan `REVIEW` (`grounded = 0,0202`), tanpa pemanggilan judge tambahan. `confidence` tidak pernah dibaca; gate memakai `noul`/`score`.
+- Dependensi `requirements.txt` sudah dipasang ke `.venv` dengan `uv pip install --python .venv/Scripts/python.exe -r requirements.txt` → `Installed 46 packages` (`psycopg 3.3.9`, `sentence-transformers 6.3.0`, `torch 2.15.0`). Tidak ada paket baru di luar requirements.
+- Pemeriksaan lanjutan menemukan tabel `chunks` masih kosong: `select count(*), count(embedding) from chunks` → `(0, 0)`. Ini bukan bug lane `ai-eng`; tahap memuat chunk belum pernah dijalankan. Lane `data` sedang menulis `ingest/load.py`.
+- Tidak ada API HTTP yang dibuat: desain UI menentukan Streamlit memanggil `answer()` langsung. Menambah FastAPI/uvicorn ditolak karena stdlib + pemanggilan langsung sudah cukup untuk sprint ini.
+
 ## Langkah berikutnya
 
-1. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector memakai `PG_DSN`, lalu retrieval + `answer()` memakai klien Kenari dari kontrak `chunks`.
-2. Lead verifikasi angka recall/faithfulness dan dua arah guardrail.
-3. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
+1. Lane `data`: `ingest/load.py` masuk akun; lead review diff lalu menjalankan load ke `nlp-pgvector` (target 14.805 baris / 29.610 chunk, 0 held-out bocor).
+2. Lead menjalankan `python -m rag.embed` dengan `PG_DSN` lalu smoke retrieval nyata; verifikasi recall@5 memakai 25 query held-out.
+3. Lane `frontend`: Streamlit sesuai mockup taste; lead verifikasi render berdampingan dengan `preview-taste-*`.
+4. Reviewer memberi verdict sebelum commit/merge; manusia yang merge ke `main`.
 
 Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah keputusan `OPEN-1` dan `OPEN-3`.
