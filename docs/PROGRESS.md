@@ -81,9 +81,9 @@
 
 ## Langkah berikutnya
 
-1. `pm` memutuskan `OPEN-7`: hybrid lexical+vektor (usulan lead), reranker, atau query-rewriting masuk sprint, atau target recall diturunkan dengan alasan tertulis.
-2. Jika hybrid disetujui: lane `ai-eng` mengubah retrieval, lane `data` menambah indeks tekstual yang diperlukan; lead menjalankan ulang 136 tes dan 25 query evaluasi.
-3. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel belum berjalan; butuh keputusan `pm` untuk menambah paket dan waktu.
+1. `pm` sudah memutuskan `OPEN-7` 24 Nov: hybrid lexical+vektor, owner lead, due 25 Nov 17.00. Lane `data` menyiapkan migrasi `pg_trgm`, lane `ai-eng` menyiapkan skor hibrida dan pengukur recall.
+2. Setelah reviewer `Verdict: ship` untuk migrasi 003, lead meng-apply DDL lalu menjalankan ulang 136 tes dan evaluasi 24 query held-out.
+3. DeepEval faithfulness `>= 0,80` dan rangkaian guardrail berlabel pindah ke sprint 2 sesuai keputusan `pm`.
 4. Manusia yang merge ke `main`; lead tidak merge dan tidak push.
 
-Prasyarat pemilik sudah terpenuhi. Yang masih terbuka adalah `OPEN-1`, `OPEN-3`, dan `OPEN-7`.
+Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.

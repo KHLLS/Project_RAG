@@ -133,7 +133,7 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 - **TERTUTUP — OPEN-6** — OpenRouter dibatalkan pemilik 24 Nov. Koki dan guardrail memakai Kenari; tidak ada kunci OpenRouter atau TypeSafe yang dipakai aplikasi ini.
 - **TERTUTUP — OPEN-4** — Diukur dari file aktual: 8 CSV (`ayam`, `ikan`, `kambing`, `sapi`, `tahu`, `telur`, `tempe`, `udang`), 15.641 baris. Angka 7 kategori / 14.000 di deskripsi Kaggle tidak dipakai.
 - **TERTUTUP — OPEN-5** — Download berhasil lewat Kaggle CLI dengan token terbaru; file ada di `data/raw/`. Pemilik akan mencabut token setelah unduhan.
-- **OPEN-7 — recall@5 belum mencapai target.** Probe lead 24 Nov pada 24 judul held-out, relevansi = `Jaccard >= 0,5` pada token judul ternormalisasi, menghasilkan **0,167** (4/24) untuk hit-rate@5 dan 0/24 query dengan tiga `recipe_id` relevan. Ini mengaktifkan jalur koreksi A14/Out of scope: hybrid lexical+vektor, reranker, atau query-rewriting. Lead mengusulkan hybrid lexical+vektor karena memakai fasilitas PostgreSQL yang sudah ada, tetapi `pm` yang memutuskan apakah ini masuk sprint.
+- **DITERIMA `pm` 24 Nov 2026 — OPEN-7 — recall@5 belum mencapai target.** Probe lead 24 Nov pada 24 judul held-out, relevansi = `Jaccard >= 0,5` pada token judul ternormalisasi, menghasilkan **0,167** (4/24) untuk hit-rate@5 dan 0/24 query dengan tiga `recipe_id` relevan. `pm` memasukkan koreksi ke sprint 2026-W48, memilih **hybrid lexical+vektor** memakai `pg_trgm`, menetapkan lead sebagai owner, due **25 Nov 17.00**, dengan data dan ai-eng sebagai pendukung. DeepEval dan guardrail input digeser ke sprint 2. Lihat ADR 0002.
 
 ## Status evaluasi (24 Nov 2026)
 
