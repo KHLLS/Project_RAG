@@ -1,3 +1,4 @@
 psycopg[binary]
 sentence-transformers
+streamlit>=1.67
 pytest

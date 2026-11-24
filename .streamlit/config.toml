@@ -1,0 +1,19 @@
+# Streamlit theme — the subset that has a slot in config.
+# `surface`, `accent-soft`, `guard-*` and `danger-*` live in `ui/styles.py` only.
+
+[theme]
+primaryColor = "#2E6B4E"
+backgroundColor = "#F6F4EE"
+secondaryBackgroundColor = "#EFEBE2"
+textColor = "#24211C"
+font = "sans serif"
+
+[server]
+headless = true
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[browser]
+gatherUsageStats = false

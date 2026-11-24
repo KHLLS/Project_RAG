@@ -50,6 +50,14 @@
 - Temuan 3 — tes masih tekstual: enam tes hanya mencocokkan substring SQL, tidak membuktikan atomicitas atau kelengkapan vektor. `NEEDS: data/ai-eng` — kuatkan asersi dan tambah pengujian gerbang.
 - Keputusan lead: rollback tidak menghapus data; ia harus menolak berjalan sampai `rag.embed` selesai. Migrasi 002 BELUM di-apply ke database. Dua lane sedang memperbaiki sesuai verdict.
 
+## 24 Nov 2026 — frontend Streamlit terverifikasi
+
+- Lane frontend selesai: `ui/{app,state,components,styles,service,__init__}.py`, `.streamlit/config.toml`, `tests/ui/`. Lead menambah `streamlit>=1.67` ke `requirements.txt` sesuai `NEEDS` lane (versi terpasang 1.67.0).
+- Verifikasi lead: `python -m pytest -q` → **135 passed** (90 sebelum UI + 45 tes UI); `compileall ui` OK; tidak ada literal kredensial di `ui/`, `tests/ui/`, `.streamlit/`.
+- Bukti visual: lane menjalankan CDP nyata pada 1440 dan 390 px; lead mengecek ulang screenshot error (`s-error.png`: panel "Koki belum bisa menjawab", tombol "Coba lagi", tanpa stack trace) dan mobile (`m3-1-welcome.png`: tidak ada overflow horizontal; placeholder input terpotong karena lebar, bukan bug layout).
+- State yang diuji: kosong, memuat, penuh, guardrail, nol hasil, error+retry, lanjutan dengan `last_recipe_id`, hapus konteks. `answer()` dipanggil sekali per giliran lewat antrean `ui.state.begin/resolve`.
+- Sisa beda mockup yang diterima: sidebar mobile jadi drawer 44 px dan bar konteks ikut scroll halaman. Tidak ada blocker untuk apply migrasi 002.
+
 ## Langkah berikutnya
 
 1. Lane `data`: `ingest/load.py` masuk akun; lead review diff lalu menjalankan load ke `nlp-pgvector` (target 14.805 baris / 29.610 chunk, 0 held-out bocor).
