@@ -245,3 +245,11 @@ Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
 - Lane `frontend` memakai helper yang sama supaya bilah konteks mati saat chip klarifikasi diproses, tidak menulis resep lama kembali, dan `EMPTY_SUGGESTIONS` diawali "Es krim" sesuai desain. Retry `ayam:3` tetap hijau.
 - Verifikasi lead: `pytest -q` → **304 passed in 3.94s**, `compileall` → `COMPILEALL_OK`, grep tidak menemukan "Koki", "Kak", "koki rumahan", `MAX_QUERY_CHARS`, `LONG_QUERY_REPLY`, atau `query_too_long` di kode produksi. Perubahan masuk commit `2779318` (`fix(persona): clarify pick chips, align guardrail persona and cap no-result echo`), 12 berkas.
 - Reviewer putaran kedua belum dijalankan untuk `2779318`.
+
+### Reviewer persona putaran kedua dan penutupnya
+
+- Reviewer `local-ac1b02c8458e93a813e2ae41b50577df287e1fae0caab19d674cb11244f0c909`: `Verdict: fix dulu`. Lima temuan: parafrasa "bantu saya pilih resep yang pas" masih retrieval; klarifikasi menghapus konteks sehingga lanjutan berikutnya kehilangan `sapi:7`; gema `"x"*50000` tetap 50.148 karakter; desain masih menyebut aturan lama; mockup induk masih persona lama.
+- Lead menyunting desain persona dan menandai mockup induk sebagai arsip; spec persona sekarang menyatakan copy statis dikecualikan dari gate input/output.
+- Lane `ai-eng` mengganti pencocokan persis dengan tokenisasi kata inti tanpa regex/daftar masakan, memindahkan cabang klarifikasi ke sebelum gate input, dan memotong gema ke 120 karakter sebelum batas 30 kata. Lane `frontend` menambah `turn_clarify` supaya bilah disembunyikan tanpa `clear_context`; lanjutan setelah klarifikasi tetap memakai `sapi:7`.
+- Verifikasi lead: `pytest -q` → **318 passed in 3.81s**, `compileall` → `COMPILEALL_OK`. Perubahan masuk commit `3355b26` (`fix(persona): broaden pick clarification and preserve recipe context`), 10 berkas.
+- Reviewer putaran ketiga belum dijalankan untuk `3355b26`.
