@@ -5,6 +5,35 @@
 
 CREATE EXTENSION IF NOT EXISTS vector;
 
+-- HNSW masuk pgvector 0.5.0. `CREATE EXTENSION IF NOT EXISTS` tidak menaikkan
+-- versi ekstensi yang sudah terpasang, jadi pgvector lama akan lolos ke
+-- CREATE INDEX di bawah dan gagal dengan "access method hnsw does not exist".
+-- Periksa versi lebih dulu supaya pesannya jelas; versi yang ada tidak
+-- diturunkan dan tidak dinaikkan diam-diam.
+DO $$
+DECLARE
+    installed_version text := (
+        SELECT extversion FROM pg_extension WHERE extname = 'vector'
+    );
+    major integer;
+    minor integer;
+BEGIN
+    IF installed_version IS NULL THEN
+        RAISE EXCEPTION 'pgvector is not installed; CREATE EXTENSION vector did not take effect';
+    END IF;
+    -- Bandingkan numerik, bukan leksikal: '0.10.0' lebih baru dari '0.5.0'
+    -- tetapi lebih kecil bila dibandingkan sebagai teks.
+    major := split_part(installed_version, '.', 1)::integer;
+    minor := COALESCE(NULLIF(split_part(installed_version, '.', 2), ''), '0')::integer;
+    IF major = 0 AND minor < 5 THEN
+        RAISE EXCEPTION
+            'pgvector % has no HNSW; 0.5.0 or newer is required for chunks_embedding_hnsw_idx (spec A13)',
+            installed_version
+            USING HINT = 'Run ALTER EXTENSION vector UPDATE, or install pgvector >= 0.5.0.';
+    END IF;
+END
+$$;
+
 CREATE TABLE chunks (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     recipe_id   text    NOT NULL,

@@ -12,7 +12,9 @@ Chunk contract (spec A2, A3, A4, A6):
     `MAX_TOKENS` tokens. The tail past the limit is dropped at an item
     (`--`), sentence, or word boundary, in that order, so that the
     (`recipe_id`, `chunk_type`) uniqueness invariant holds: never more than
-    one chunk per type per recipe.
+    one chunk per type per recipe. A title that alone exceeds the window is
+    clipped at the same boundaries and keeps at most half the window, so the
+    body still contributes.
 """
 
 import csv
@@ -62,7 +64,7 @@ def iter_recipes(data_dir):
                 }
 
 
-def split_heldout(rows, seed=42, fraction=0.05):
+def split_heldout(rows, token_len, seed=42, fraction=0.05):
     """Split rows into (index_rows, heldout_rows, report).
 
     The split is per category and grouped by normalized title, so every row
@@ -76,7 +78,9 @@ def split_heldout(rows, seed=42, fraction=0.05):
 
     The report counts rows for `total`, `heldout`, `index` and chunk types
     (`bahan`, `langkah`, `lengkap`) over the whole corpus, independent of the
-    split.
+    split. `truncated` counts index chunks whose tail past MAX_TOKENS was
+    dropped (spec A17), so it needs the same `token_len` the caller will embed
+    with.
     """
     if not 0.0 <= fraction <= 1.0:
         raise ValueError(f"fraction must be within [0, 1], got {fraction}")
@@ -124,6 +128,12 @@ def split_heldout(rows, seed=42, fraction=0.05):
         "lengkap": chunk_types["lengkap"],
         "heldout": len(heldout_rows),
         "index": len(index_rows),
+        "truncated": sum(
+            1
+            for row in index_rows
+            for chunk in make_chunks(row, token_len)
+            if chunk["truncated"]
+        ),
     }
     return index_rows, heldout_rows, report
 
@@ -183,15 +193,21 @@ def _chunk_types(recipe):
 
 
 def _compose(title, body, token_len):
-    """Return (content, truncated): title-prefixed text within MAX_TOKENS."""
+    """Return (content, truncated): title-prefixed text within MAX_TOKENS.
+
+    A title that alone overflows the window is clipped like any other oversized
+    text and keeps at most half the window, so the body still lands in the
+    chunk instead of being dropped along with the title (spec A4, A17).
+    """
     head = title + TITLE_SEP
-    if token_len(head) > MAX_TOKENS:
-        return _clip_chars(head, token_len, prefix=""), True
+    title_truncated = token_len(head) > MAX_TOKENS
+    if title_truncated:
+        head = _fit_fragment("", title, token_len, limit=MAX_TOKENS // 2) + TITLE_SEP
 
     items = _split_items(body)
     kept = _longest_fitting(head, items, ITEM_SEP, token_len)
-    truncated = len(kept) < len(items)
-    if truncated:
+    truncated = title_truncated or len(kept) < len(items)
+    if len(kept) < len(items):
         prefix = head + (ITEM_SEP.join(kept) + ITEM_SEP if kept else "")
         fragment = _fit_fragment(prefix, items[len(kept)], token_len)
         if fragment:
@@ -203,21 +219,21 @@ def _split_items(body):
     return [item.strip() for item in body.split("--") if item.strip()]
 
 
-def _fit_fragment(prefix, item, token_len):
+def _fit_fragment(prefix, item, token_len, limit=MAX_TOKENS):
     """Longest leading fragment of one oversized item, at a natural boundary."""
     sentences = [part for part in _SENTENCE_RE.split(item) if part]
     if len(sentences) > 1:
-        kept = _longest_fitting(prefix, sentences, " ", token_len)
+        kept = _longest_fitting(prefix, sentences, " ", token_len, limit)
         if kept:
             return " ".join(kept)
     words = item.split()
-    kept = _longest_fitting(prefix, words, " ", token_len)
+    kept = _longest_fitting(prefix, words, " ", token_len, limit)
     if kept:
         return " ".join(kept)
-    return _clip_chars(item, token_len, prefix=prefix)
+    return _clip_chars(item, token_len, prefix=prefix, limit=limit)
 
 
-def _longest_fitting(prefix, units, joiner, token_len):
+def _longest_fitting(prefix, units, joiner, token_len, limit=MAX_TOKENS):
     """Longest prefix of `units` whose joined text fits after `prefix`.
 
     Token counts are monotonic in the number of units for a real tokenizer, but
@@ -227,24 +243,24 @@ def _longest_fitting(prefix, units, joiner, token_len):
     low, high = 0, len(units)
     while low < high:
         middle = (low + high + 1) // 2
-        if token_len(prefix + joiner.join(units[:middle])) <= MAX_TOKENS:
+        if token_len(prefix + joiner.join(units[:middle])) <= limit:
             low = middle
         else:
             high = middle - 1
-    while low and token_len(prefix + joiner.join(units[:low])) > MAX_TOKENS:
+    while low and token_len(prefix + joiner.join(units[:low])) > limit:
         low -= 1
     return units[:low]
 
 
-def _clip_chars(text, token_len, prefix=""):
+def _clip_chars(text, token_len, prefix="", limit=MAX_TOKENS):
     """Last resort for a single unbreakable token: cut characters, not words."""
     low, high = 0, len(text)
     while low < high:
         middle = (low + high + 1) // 2
-        if token_len(prefix + text[:middle]) <= MAX_TOKENS:
+        if token_len(prefix + text[:middle]) <= limit:
             low = middle
         else:
             high = middle - 1
-    while low and token_len(prefix + text[:low]) > MAX_TOKENS:
+    while low and token_len(prefix + text[:low]) > limit:
         low -= 1
     return text[:low]

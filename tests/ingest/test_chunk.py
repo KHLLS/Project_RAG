@@ -80,7 +80,7 @@ def test_same_title_in_different_case_stays_on_one_side(tmp_path):
     )
     rows = list(iter_recipes(tmp_path))
 
-    index_rows, heldout_rows, _ = split_heldout(rows, seed=42, fraction=0.5)
+    index_rows, heldout_rows, _ = split_heldout(rows, _words, seed=42, fraction=0.5)
 
     index_titles = {_norm(row["title"]) for row in index_rows}
     heldout_titles = {_norm(row["title"]) for row in heldout_rows}
@@ -90,7 +90,7 @@ def test_same_title_in_different_case_stays_on_one_side(tmp_path):
     assert len(sate_ids) == 3
     assert sate_ids <= {row["recipe_id"] for row in heldout_rows}
 
-    _, heldout_again, _ = split_heldout(rows, seed=42, fraction=0.5)
+    _, heldout_again, _ = split_heldout(rows, _words, seed=42, fraction=0.5)
     assert [row["recipe_id"] for row in heldout_again] == [
         row["recipe_id"] for row in heldout_rows
     ]
@@ -110,7 +110,7 @@ def test_title_shared_across_categories_never_leaks(tmp_path):
     _write_csv(tmp_path, "tahu", tahu_rows)
     rows = list(iter_recipes(tmp_path))
 
-    index_rows, heldout_rows, _ = split_heldout(rows, seed=42, fraction=0.05)
+    index_rows, heldout_rows, _ = split_heldout(rows, _words, seed=42, fraction=0.05)
 
     index_titles = {_norm(row["title"]) for row in index_rows}
     heldout_titles = {_norm(row["title"]) for row in heldout_rows}
@@ -172,6 +172,29 @@ def test_oversized_single_item_is_cut_at_word_boundary(tmp_path):
     assert chunk["truncated"] is True
 
 
+def test_oversized_title_keeps_part_of_title_and_body(tmp_path):
+    title = " ".join(["Judul"] * 130)
+    ingredients = "--".join(f"bahan {number} halus" for number in range(40))
+    _write_csv(tmp_path, "kambing", [[title, ingredients, "Masak.", "0", "/k"]])
+
+    recipe = next(iter_recipes(tmp_path))
+    bahan = next(
+        chunk
+        for chunk in make_chunks(recipe, token_len=_words)
+        if chunk["chunk_type"] == "bahan"
+    )
+
+    head, separator, body = bahan["content"].partition("\n")
+    assert _words(bahan["content"]) <= LIMIT
+    assert separator == "\n"
+    assert head and head != title and title.startswith(head)
+    assert set(head.split()) == {"Judul"}
+    assert body.strip()
+    assert body.split()[-1].isalnum()
+    assert "bahan" in body
+    assert bahan["truncated"] is True
+
+
 def test_report_counts_rows_and_chunk_types(tmp_path):
     _write_csv(
         tmp_path,
@@ -186,9 +209,17 @@ def test_report_counts_rows_and_chunk_types(tmp_path):
     )
     rows = list(iter_recipes(tmp_path))
 
-    index_rows, heldout_rows, report = split_heldout(rows, seed=7, fraction=0.2)
+    index_rows, heldout_rows, report = split_heldout(rows, _words, seed=7, fraction=0.2)
 
-    assert set(report) >= {"total", "bahan", "langkah", "lengkap", "heldout", "index"}
+    assert set(report) >= {
+        "total",
+        "bahan",
+        "langkah",
+        "lengkap",
+        "heldout",
+        "index",
+        "truncated",
+    }
     assert report["total"] == 5
     assert report["bahan"] == 3
     assert report["langkah"] == 3
@@ -197,6 +228,31 @@ def test_report_counts_rows_and_chunk_types(tmp_path):
     assert report["heldout"] == len(heldout_rows)
     assert report["index"] + report["heldout"] == report["total"]
     assert 0 < report["heldout"] < report["total"]
+
+
+def test_report_counts_truncated_chunks_from_index_rows_only(tmp_path):
+    long_body = "--".join(f"bahan item {number} secukupnya" for number in range(60))
+    _write_csv(
+        tmp_path,
+        "kambing",
+        [
+            ["Kambing Kecap", "Kambing--Kecap", "Masak.", "0", "/k/1"],
+            ["Kambing Panjang", long_body, "Masak.", "0", "/k/2"],
+        ],
+    )
+    rows = list(iter_recipes(tmp_path))
+
+    _, all_heldout, heldout_report = split_heldout(
+        rows, _words, seed=1, fraction=1.0
+    )
+    assert len(all_heldout) == 2
+    assert heldout_report["index"] == 0
+    assert heldout_report["truncated"] == 0
+
+    _, none_heldout, index_report = split_heldout(rows, _words, seed=1, fraction=0.0)
+    assert none_heldout == []
+    assert index_report["index"] == 2
+    assert index_report["truncated"] == 1
 
 
 def test_unparseable_loves_defaults_to_zero(tmp_path):
