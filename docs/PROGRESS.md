@@ -15,6 +15,7 @@
 - 1.503 chunk dipangkas ekornya dan ditandai `truncated` (A17). Dampaknya belum diuji lewat recall@5 karena pgvector belum aktif.
 - Angka yang dipakai adalah hasil hitung lead di atas, bukan angka sementara di log lane.
 - NEEDS: owner container pgvector aktif + DSN lewat environment; kunci OpenRouter untuk langkah berikutnya.
+- Reviewer Hermes memberi `Verdict: ship` (3 axis: held-out global, chunk/migration, rollback) dengan tiga temuan kecil: judul >128 token menghilangkan body, `truncated` belum masuk `report`, dan versi pgvector belum dicek sebelum indeks HNSW. Perbaikannya dikirim ke lane `data` sebagai brief terpisah; ini bukan perubahan cakupan.
 
 ## Langkah berikutnya
 
