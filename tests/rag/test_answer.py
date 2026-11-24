@@ -252,6 +252,21 @@ def test_a_50k_query_still_reaches_gate_retrieval_and_chat():
     assert result.route == ROUTE_PASS
 
 
+def test_a_50k_spaced_query_still_reaches_gate_retrieval_and_chat():
+    """Same override, with a realistic pasted blob: words, not one token (spec:57)."""
+    calls, stubs = _stubs(None)
+    long_query = ("kata " * 9_999) + "katax"
+    assert len(long_query) == 50_000
+
+    result = answer(long_query, **stubs)
+
+    assert calls["gate_in"] == [long_query]
+    assert calls["retrieve"] == [{"query": long_query, "recipe_id": None}]
+    assert len(calls["chat"]) == 1
+    assert result.route == ROUTE_PASS
+    assert result.recipe_id == "sapi:7"
+
+
 def test_a_50k_query_with_no_results_caps_the_answer_and_the_echo():
     """Spec:57: the no-result echo is shortened so the final copy stays <200 words."""
     calls, stubs = _stubs(None, recipes=[])

@@ -25,7 +25,7 @@ sekarang:   pertanyaan "bantu saya pilih resep" (tanpa kriteria)
             → jawaban grounded / penemuan prosa / standar penolakan seperti semula
 ```
 
-Aturan klarifikasi hidup di prompt koki, bukan di regex keluaran. Retrieval, embedding, skema, guardrail, dan runner evaluasi tidak berubah.
+Aturan klarifikasi untuk variasi berbasis niat hidup di prompt koki. Permintaan pilih tanpa kriteria (termasuk parafrasa "bantu saya pilih resep yang pas") dijawab deterministik dari empat butir sebelum gate, retrieval, dan model koki. Guardrail hanya diselaraskan pada instruksi/label persona; skornya tidak berubah.
 
 ## Copy final
 
@@ -131,7 +131,7 @@ Kontras diukur ulang dengan `scripts/contrast.py`: `muted/ground` 7.06:1, `ink/s
 | State | Pemicu | Yang dilihat user | Perilaku sistem |
 |---|---|---|---|
 | Kosong | Buka app / Percakapan baru | Welcome + 3 saran | Belum ada `answer()`; tanpa bilah |
-| Butir keempat | "Bantu saya pilih resep" tanpa kriteria | Empat butir bernomor; butir 4 tanpa judul resep | Prompt koki meminta detail dulu; tanpa bilah |
+| Butir keempat | "Bantu saya pilih resep" tanpa kriteria, termasuk parafrasa tanpa kriteria | Empat butir bernomor; butir 4 tanpa judul resep | Copy statis dari satu sumber, sebelum gate/retrieval/model; tanpa bilah, tanpa hapus konteks |
 | Memuat | Kirim / Coba lagi | Skeleton + label baru | `aria-busy=true`, tanpa streaming, tanpa bilah |
 | Penuh | Guardrail PASS + resep ketemu | Judul resep → Bahan → Cara → catatan → asal | `last_recipe` ditulis seperti A12 |
 | Penemuan | Pertanyaan tanpa resep spesifik | Dua paragraf prosa | `last_recipe` dikosongkan; tanpa h3/source/bilah |
@@ -146,7 +146,7 @@ Kontras diukur ulang dengan `scripts/contrast.py`: `muted/ground` 7.06:1, `ink/s
 1. Jadikan copy di atas satu sumber kebenaran untuk prompt koki, `STANDARD_REPLY`, `EMPTY_REPLY`, `ERROR_REPLY`, dan `ui/components.py`. Jangan membiarkan sapaan lama bertahan di jalur mana pun. Tidak ada `LONG_QUERY_REPLY`—lihat OVERRIDE pemilik di atas.
 2. Tulis aturan eksplisit di `CHEF_SYSTEM_PROMPT`: minta jenis masakan / bahan / selera bila permintaan pilih tanpa kriteria, dan dilarang menyebut satu resep paling pas sebelum kriteria ada. Bukan regex keluaran.
 3. Jangan menambah panggilan akrab apa pun (lihat spec:20 dan spec:29) di string balasan maupun contoh UI. Uji dengan tes yang sama dengan jalur produksi.
-4. Perubahan persona tidak boleh mengubah `Answer`, route, bilah konteks, kartu resep, atau sistem skor. Kalau ada layout yang berubah, itu regresi.
+4. Perubahan persona tidak boleh mengubah `Answer`, route, kartu resep, atau sistem skor guardrail. Bilah konteks boleh disembunyikan untuk satu putaran klarifikasi, tetapi kontennya tidak dihapus; layout tetap.
 5. `Coba lagi` mengirim ulang prompt identik; retry dari state error kembali ke balasan empat butir bila prompt awalnya meminta pilihan tanpa kriteria.
 6. Tanpa dependency UI baru — komponen Streamlit yang ada sudah cukup.
 

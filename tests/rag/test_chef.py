@@ -109,13 +109,30 @@ def test_empty_reply_echoes_the_query_and_falls_back_when_blank():
 
 
 def test_empty_reply_caps_the_echo_but_keeps_the_answer_under_200_words():
-    query = " ".join(f"kata{i}" for i in range(120))
+    # Short tokens: the 120-character cut still leaves more than 30 words, so the
+    # word cap is the stage that fires here (the character cap is tested below).
+    query = " ".join(f"k{i}" for i in range(120))
 
     reply = chef.empty_reply(query)
 
-    assert "kata29" in reply and "kata30" not in reply
+    assert "k29" in reply and "k30" not in reply
     assert reply.count("…") == 1
     assert len(reply.split()) <= chef.MAX_WORDS == 200
+
+
+def test_empty_reply_caps_a_50k_single_token_echo_by_characters():
+    """A pasted token has no spaces, so the word cap alone never fires.
+
+    `MAX_ECHO_CHARS` cuts first; the echo stays ~150 characters and the final
+    copy stays under the 200-word answer cap.
+    """
+    reply = chef.empty_reply("x" * 50_000)
+
+    assert "…" in reply
+    assert len(reply.split()) < 200
+    echo = reply.split('"')[1]
+    assert echo == ("x" * chef.MAX_ECHO_CHARS) + "…"
+    assert len(echo) <= 150
 
 
 def test_clarify_reply_is_the_four_numbered_bullets_from_the_design_copy():
@@ -130,26 +147,50 @@ def test_clarify_reply_is_the_four_numbered_bullets_from_the_design_copy():
 @pytest.mark.parametrize(
     "question, expected",
     [
+        # TRUE: a pick request phrased in the helper vocabulary, no criterion.
         ("bantu saya pilih resep", True),
         ("Bantu pilih resep", True),
+        ("bantu saya pilih resep yang pas", True),
         ("bantu saya pilih yang pas", True),
         ("Bantu pilih yang pas?", True),
         ("  BANTU PILIH RESEP!  ", True),
+        ("tolong bantu saya pilih resep", True),
+        ("bantu saya pilih resep dong", True),
+        ("bantu pilih yang pas", True),
+        ("Tolong pilihkan resep untuk saya", True),
+        ("bantu aku pilih resep nih", True),
+        # FALSE: a real criterion ("ayam", "rendang", "makan malam") is present,
+        # or the text carries no pick verb at all.
         ("bantu saya pilih resep ayam", False),
-        ("tolong bantu saya pilih resep", False),
-        ("bantu saya pilih resep dong", False),
+        ("bantu pilih resep rendang", False),
+        ("bantu saya pilih resep untuk makan malam", False),
         ("resep rendang", False),
         ("masak apa yang cepat", False),
+        ("pilih resep", False),
         ("", False),
     ],
 )
-def test_needs_clarification_matches_only_the_exact_requests(question, expected):
+def test_needs_clarification_recognises_paraphrases_without_criteria(question, expected):
     assert needs_clarification(question) is expected
 
 
-def test_clarify_turn_skips_retrieval_chat_and_output_gate():
-    """Design: the exact pick request is copy, not a retrieval or LLM turn."""
-    calls = {"retrieve": 0, "chat": 0, "gate_out": 0}
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Bantu saya pilih resep",
+        "bantu saya pilih resep yang pas",
+        "tolong bantu saya pilih resep",
+        "bantu saya pilih resep dong",
+        "bantu pilih yang pas",
+    ],
+)
+def test_clarify_turn_skips_both_gates_retrieval_and_chat(prompt):
+    """Design: the pick request is static copy, so no gate, retrieval or LLM turn."""
+    calls = {"gate_in": 0, "retrieve": 0, "chat": 0, "gate_out": 0}
+
+    def gate_in_fn(*args, **kwargs):
+        calls["gate_in"] += 1
+        return PASS
 
     def retrieve_fn(*args, **kwargs):
         calls["retrieve"] += 1
@@ -164,14 +205,14 @@ def test_clarify_turn_skips_retrieval_chat_and_output_gate():
         return PASS
 
     result = answer(
-        "Bantu saya pilih resep",
+        prompt,
         retrieve_fn=retrieve_fn,
         chat_fn=chat_fn,
-        gate_in_fn=lambda *args, **kwargs: PASS,
+        gate_in_fn=gate_in_fn,
         gate_out_fn=gate_out_fn,
     )
 
-    assert calls == {"retrieve": 0, "chat": 0, "gate_out": 0}
+    assert calls == {"gate_in": 0, "retrieve": 0, "chat": 0, "gate_out": 0}
     assert result.answer == chef.CLARIFY_REPLY
     assert result.sources == ()
     assert result.recipe_id is None
@@ -181,19 +222,25 @@ def test_clarify_turn_skips_retrieval_chat_and_output_gate():
 
 def test_pick_request_with_a_criterion_is_not_the_clarify_branch():
     calls = []
+    gates = []
 
     def retrieve_fn(*args, **kwargs):
         calls.append((args, kwargs))
         return [recipe()]
 
+    def gate_in_fn(text, *args, **kwargs):
+        gates.append(text)
+        return PASS
+
     result = answer(
         "bantu saya pilih resep ayam",
         retrieve_fn=retrieve_fn,
         chat_fn=lambda messages: "Ayam goreng dari konteks.",
-        gate_in_fn=lambda *args, **kwargs: PASS,
+        gate_in_fn=gate_in_fn,
         gate_out_fn=lambda *args, **kwargs: PASS,
     )
 
+    assert gates == ["bantu saya pilih resep ayam"]
     assert len(calls) == 1
     assert result.answer == "Ayam goreng dari konteks."
     assert result.sources[0].recipe_id == "sapi:7"

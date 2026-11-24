@@ -392,19 +392,46 @@ def test_begin_keeps_a_pick_that_names_a_criterion_out_of_clarification():
     assert state.turn_discovery is False
 
 
-def test_clarification_answer_never_writes_the_recipe_back():
+def test_clarification_answer_hides_the_bar_but_keeps_the_recipe():
+    """Design `persona-profesional-tanya-resep.md:134,149`: the bar may hide for
+    one clarification turn, but `last_recipe` is not deleted."""
     state = _state_with_recipe()
     clarify = Answer(chef.CLARIFY_REPLY, (), "pass", None, discovery=True)
 
     chat.begin(state, "Bantu saya pilih resep")
+    assert state.turn_clarify is True
     chat.resolve(state, Recorder(clarify))
 
     message = state.messages[-1]
     assert message.text == chef.CLARIFY_REPLY
     assert message.title is None
-    assert state.last_recipe_id is None
-    assert state.last_recipe_title is None
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
     assert chat.context_bar_visible(state) is False
+
+
+def test_followup_after_a_clarification_still_rides_the_last_recipe():
+    """`sapi:7` -> pick chip -> "berapa lama diungkepnya?" keeps `sapi:7`."""
+    state = _state_with_recipe()
+    recorder = Recorder(
+        Answer(chef.CLARIFY_REPLY, (), "pass", None, discovery=True),
+        Answer("Masih rendang.", (pass_answer().sources[0],), "pass", "sapi:7"),
+    )
+
+    chat.begin(state, "Bantu saya pilih resep")
+    chat.resolve(state, recorder)
+    assert chat.context_bar_visible(state) is False
+
+    chat.begin(state, "berapa lama diungkepnya?")
+    assert state.turn_discovery is False
+    assert state.request == chat.Request("berapa lama diungkepnya?", "sapi:7")
+    assert chat.context_bar_visible(state) is True
+
+    chat.resolve(state, recorder)
+    assert recorder.calls[-1] == ("berapa lama diungkepnya?", "sapi:7")
+    assert state.messages[-1].kind == chat.KIND_FOLLOWUP
+    assert state.last_recipe_id == "sapi:7"
+    assert chat.context_bar_visible(state) is True
 
 
 def test_retry_of_a_clarification_turn_stays_off_the_context_bar():

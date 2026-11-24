@@ -16,8 +16,11 @@ from typing import Any, Iterable
 PROMPT_VERSION = "asisten-resep.1"
 MAX_WORDS = 200
 
-# A pasted blob must not turn the no-result copy into a wall of text: the echo
-# keeps at most this many words, then an ellipsis (spec:57).
+# A pasted blob must not turn the no-result copy into a wall of text: the echo is
+# cut to this many characters first (a single 50k token has no spaces, so the
+# word cap alone would never fire), then to at most this many words, then an
+# ellipsis (spec:57).
+MAX_ECHO_CHARS = 120
 MAX_ECHO_WORDS = 30
 
 # One source for the four clarifying points: the prompt inserts them, the
@@ -79,16 +82,22 @@ ERROR_REPLY = (
 def empty_reply(query: str = "") -> str:
     """Empty-state copy: echo the query, or the generic line when it is blank.
 
-    A long query is echoed at most `MAX_ECHO_WORDS` words plus an ellipsis, so
-    the final copy stays inside the 200-word answer cap (spec:57). The original
+    The echo is cut to `MAX_ECHO_CHARS` characters first, then to
+    `MAX_ECHO_WORDS` words, and gets one ellipsis when either cut fired, so the
+    final copy stays inside the 200-word answer cap (spec:57). The original
     question is not shortened anywhere before gate/retrieve/chat.
     """
     text = (query or "").strip()
     if not text:
         return EMPTY_REPLY
+    truncated = len(text) > MAX_ECHO_CHARS
+    text = text[:MAX_ECHO_CHARS]
     words = text.split()
     if len(words) > MAX_ECHO_WORDS:
-        text = " ".join(words[:MAX_ECHO_WORDS]) + "…"
+        text = " ".join(words[:MAX_ECHO_WORDS])
+        truncated = True
+    if truncated:
+        text = text.rstrip() + "…"
     return EMPTY_REPLY_TEMPLATE.format(query=text)
 
 

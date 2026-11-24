@@ -1,11 +1,13 @@
 """The seam the backend calls: `answer(query, last_recipe_id=None) -> Answer`.
 
-Order (spec A9, A10, A12, A15):
-1. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
+Order (spec A9, A10, A12, A15, persona spec):
+1. a pick request without criteria ("bantu saya pilih resep yang pas", any
+   phrasing in helper vocabulary) returns the four-point clarification copy.
+   That copy is static and already approved, so it is exempt from the input
+   gate, retrieval, the chef call and the output gate — this is not a new
+   attribution step;
+2. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
    chef LLM call is made;
-2. an exact pick request without criteria ("bantu saya pilih resep") returns the
-   four-point clarification copy, with no retrieval, no chef call and no output
-   gate (persona spec);
 3. retrieval, or the last recipe by id for a follow-up (only when
    `should_use_context` says so), without query rewriting; a discovery question
    (A18) always takes normal retrieval and leaves `Answer.recipe_id` empty so
@@ -42,28 +44,60 @@ ROUTE_BLOCK = "block"
 ROUTE_EMPTY = "empty"
 ROUTE_ERROR = "error"
 
-# Spec `persona-profesional-tanya-resep`: the exact pick requests are UI chips,
-# so they are answered from copy before retrieval. Equality, not substring, so
-# "bantu saya pilih resep ayam" still goes to retrieval with its criterion.
-_CLARIFY_REQUESTS = frozenset(
+# Spec `persona-profesional-tanya-resep`: a pick request whose only words are
+# helpers ("bantu/tolong") and the act of picking, with no criterion. The
+# vocabulary is closed on purpose: any token outside it ("ayam", "rendang",
+# "makan malam") is a criterion, so that question stays a normal retrieval turn.
+# No regex and no dish list: the module only knows helper words.
+_CLARIFY_TRIGGERS = frozenset({"bantu", "tolong"})
+_CLARIFY_PICK = frozenset({"pilih", "pilihkan"})
+_CLARIFY_ALLOWED = frozenset(
     {
-        "bantu saya pilih resep",
-        "bantu pilih resep",
-        "bantu saya pilih yang pas",
-        "bantu pilih yang pas",
+        "bantu",
+        "tolong",
+        "pilih",
+        "pilihkan",
+        "resep",
+        "yang",
+        "pas",
+        "paling",
+        "saya",
+        "aku",
+        "anda",
+        "dong",
+        "nih",
+        "kan",
+        "mau",
+        "coba",
+        "untuk",
+        "mohon",
     }
 )
 
 
-def needs_clarification(question: str) -> bool:
-    """Whether the question is an exact request to pick without criteria.
+def _words(question: str) -> list[str]:
+    """Lowercase, punctuation to spaces, then split. No regex."""
+    spaced = "".join(
+        char if char.isalnum() else " " for char in (question or "").lower()
+    )
+    return spaced.split()
 
-    Normalisation is lowercase plus trailing punctuation only; no regex and no
-    dish list. Equality against `_CLARIFY_REQUESTS` means any added criterion
-    ("bantu saya pilih resep ayam") stays a normal retrieval question.
+
+def needs_clarification(question: str) -> bool:
+    """Whether the question asks for a pick without any criterion, in any phrasing.
+
+    True when a helper word ("bantu"/"tolong") and a pick word ("pilih"/
+    "pilihkan") are present and every word is helper vocabulary. A word outside
+    that vocabulary is treated as a criterion, so "bantu saya pilih resep ayam"
+    is a normal retrieval question. Matching is deterministic tokens, not a
+    regex and not a dish list.
     """
-    text = (question or "").strip().lower().rstrip(" \t?!.,;:…")
-    return text in _CLARIFY_REQUESTS
+    words = _words(question)
+    if not any(word in _CLARIFY_TRIGGERS for word in words):
+        return False
+    if not any(word in _CLARIFY_PICK for word in words):
+        return False
+    return all(word in _CLARIFY_ALLOWED for word in words)
 
 
 # A12: follow-up detection without an LLM, regex, or a dish list. Continuation
@@ -196,6 +230,18 @@ def answer(
     if not text:
         return _finish(Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, last_recipe_id), started)
 
+    if needs_clarification(text):
+        # Design: a pick request without criteria is static approved copy, not a
+        # turn to attribute. It is exempt from the input gate, retrieval, the
+        # chef call and the output gate; no sources and no recipe id, so the UI
+        # keeps its context bar off.
+        logger.info(
+            "answer route=pass reason=clarification prompt=%s", chef.PROMPT_VERSION
+        )
+        return _finish(
+            Answer(chef.CLARIFY_REPLY, (), ROUTE_PASS, None, discovery=True), started
+        )
+
     gate = _safe_gate(gate_in_fn, text)
     if gate.verdict is not systemone.Verdict.PASS:
         logger.info(
@@ -208,15 +254,6 @@ def answer(
             Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
         )
 
-    if needs_clarification(text):
-        # Design: the exact pick request is copy, not a retrieval or LLM turn;
-        # no sources and no recipe id, so the UI keeps its context bar off.
-        logger.info(
-            "answer route=pass reason=clarification prompt=%s", chef.PROMPT_VERSION
-        )
-        return _finish(
-            Answer(chef.CLARIFY_REPLY, (), ROUTE_PASS, None, discovery=True), started
-        )
 
     use_context = last_recipe_id is not None and should_use_context(text)
     discovery = is_discovery(text)

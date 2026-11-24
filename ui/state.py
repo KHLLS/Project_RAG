@@ -98,6 +98,10 @@ class ChatState:
     # states too, not only while loading. A clarification turn (the pick chip)
     # shares the flag: it also asks for criteria instead of naming a dish.
     turn_discovery: bool = False
+    # Design `persona-profesional-tanya-resep.md:134,149`: a clarification turn
+    # hides the bar but does not delete `last_recipe`, so the next follow-up
+    # still rides on the dish named before the pick chip.
+    turn_clarify: bool = False
 
     @property
     def conversation_empty(self) -> bool:
@@ -124,9 +128,11 @@ def begin(state: ChatState, prompt: str) -> bool:
     # recipe on the table, because it asks for ideas instead of that dish.
     # A pick request without criteria ("Bantu saya pilih resep") is answered
     # deterministically before retrieval, so it must not ride on the old recipe
-    # either: the bar stays off while its four bullets load.
+    # either: the bar stays off while its four bullets load. Its recipe is kept,
+    # though (design:134,149): a clarification is one hidden turn, not a delete.
     discovery = is_discovery(text)
     clarify = needs_clarification(text)
+    state.turn_clarify = clarify
     state.turn_discovery = discovery or clarify
     uses_context = not discovery and not clarify and should_use_context(text)
     state.request = Request(text, state.last_recipe_id if uses_context else None)
@@ -176,6 +182,10 @@ def context_bar_visible(state: ChatState) -> bool:
     guardrail and error. `turn_discovery` is the same `is_discovery` verdict the
     turn was queued with, so a retry cannot change it. A clarification turn
     shares the flag, so the pick chip behaves the same way.
+
+    Design:134,149: the clarification share is display only. `clear_context` is
+    skipped for that turn, so the recipe is still stored when the bar comes back
+    on the follow-up that answers the four bullets.
     """
     if state.turn_discovery:
         return False
@@ -222,6 +232,7 @@ def reset(state: ChatState) -> None:
     state.status = STATUS_IDLE
     state.request = None
     state.turn_discovery = False
+    state.turn_clarify = False
     clear_context(state)
 
 
@@ -250,6 +261,9 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
             # A18: a discovery answer is prose about ideas, not one dish, so no
             # title goes into the message and no source becomes the recipe on the
             # table. An old recipe is forgotten rather than replaced.
+            # Design:134,149: a clarification turn is the exception — its bar is
+            # hidden for that turn, but `last_recipe` survives, so the follow-up
+            # that answers its four bullets still rides on the dish.
             state.messages.append(
                 Message(
                     ROLE_CHEF,
@@ -258,7 +272,8 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
                     title=None,
                 )
             )
-            clear_context(state)
+            if not state.turn_clarify:
+                clear_context(state)
         else:
             title = _top_title(answer)
             if title is None and request.last_recipe_id:

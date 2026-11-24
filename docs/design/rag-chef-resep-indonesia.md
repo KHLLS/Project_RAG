@@ -1,6 +1,6 @@
 # Desain UI — Chatbot RAG Resep Rumahan (persona Asisten Resep)
 
-Status: designed — gerbang `uiux` dipenuhi oleh file ini dan `docs/design/rag-chef-resep-indonesia.html`.
+Status: designed — narasi desain ada di file ini; mockup asal `docs/design/rag-chef-resep-indonesia.html` adalah arsip 24 Nov dan sudah digantikan oleh `docs/design/persona-profesional-tanya-resep.html` sebagai acuan implementasi.
 Spec: `docs/specs/rag-chef-resep-indonesia.md` | Sprint: `docs/sprint/2026-W48.md`
 Tanggal: 2026-11-24
 
