@@ -1,8 +1,6 @@
 """The seam the backend calls: `answer(query, last_recipe_id=None) -> Answer`.
 
 Order (spec A9, A10, A12, A15):
-0. a query longer than `MAX_QUERY_CHARS` gets a short persona reply and stops:
-   no guardrail, retrieval, or chef call, so a pasted blob costs nothing;
 1. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
    chef LLM call is made;
 2. retrieval, or the last recipe by id for a follow-up (only when
@@ -40,10 +38,6 @@ ROUTE_REVIEW = "review"
 ROUTE_BLOCK = "block"
 ROUTE_EMPTY = "empty"
 ROUTE_ERROR = "error"
-
-# A real recipe question is far below this; the cap only stops a pasted blob or
-# a graphical paste from spending tokens in the gate, retrieval, and the chef.
-MAX_QUERY_CHARS = 2000
 
 # A12: follow-up detection without an LLM, regex, or a dish list. Continuation
 # markers point at the recipe already on the table; a new-recipe marker wins
@@ -172,15 +166,6 @@ def answer(
 
     started = time.perf_counter()
     text = (query or "").strip()
-    if len(text) > MAX_QUERY_CHARS:
-        logger.info(
-            "answer route=%s reason=query_too_long prompt=%s",
-            ROUTE_EMPTY,
-            chef.PROMPT_VERSION,
-        )
-        return _finish(
-            Answer(chef.LONG_QUERY_REPLY, (), ROUTE_EMPTY, last_recipe_id), started
-        )
     if not text:
         return _finish(Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, last_recipe_id), started)
 
@@ -226,8 +211,11 @@ def answer(
         )
 
     if not recipes:
+        # A non-empty query with zero results echoes the query (design copy:
+        # "belum menemukan resep untuk X"); a blank query keeps the generic line.
         return _finish(
-            Answer(chef.EMPTY_REPLY, (), ROUTE_EMPTY, discovery=discovery), started
+            Answer(chef.empty_reply(text), (), ROUTE_EMPTY, discovery=discovery),
+            started,
         )
 
     top_recipe_id = recipes[0].recipe_id

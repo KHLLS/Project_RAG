@@ -194,7 +194,7 @@ def header_html() -> str:
     return (
         '<header class="rq-head">'
         '<h1 class="rq-app-title">Tanya Resep</h1>'
-        '<p class="rq-sub">Chef Rumahan · menjawab dari koleksi resep yang tersedia</p>'
+        '<p class="rq-sub">Asisten Resep · menjawab dari koleksi resep yang tersedia</p>'
         "</header>"
     )
 
@@ -202,10 +202,10 @@ def header_html() -> str:
 def welcome_html() -> str:
     return (
         '<section class="rq-welcome">'
-        '<div class="rq-mark" aria-hidden="true">K</div>'
-        '<h2 class="rq-hello">Halo, Kak. Mau masak apa hari ini?</h2>'
-        '<p class="rq-welcome-text">Aku asisten resep rumahan. Tanya hidangan yang ingin '
-        "Kakak buat, nanti aku sebutkan bahan dan cara dari koleksiku.</p>"
+        '<div class="rq-mark" aria-hidden="true">AR</div>'
+        '<h2 class="rq-hello">Selamat datang. Resep apa yang Anda cari?</h2>'
+        '<p class="rq-welcome-text">Saya asisten resep. Sebutkan hidangan, bahan, atau '
+        "selera Anda — saya akan mencari bahan dan langkah dari koleksi yang tersedia.</p>"
         "</section>"
     )
 
@@ -213,7 +213,7 @@ def welcome_html() -> str:
 def brand_html() -> str:
     return (
         '<div class="rq-brand"><span class="rq-brand-name">Tanya Resep</span>'
-        '<p class="rq-brand-sub">Asisten resep rumahan</p></div>'
+        '<p class="rq-brand-sub">Asisten Resep</p></div>'
     )
 
 
@@ -224,7 +224,7 @@ def nav_html() -> str:
 def side_note_html() -> str:
     return (
         '<p class="rq-side-note">Jawaban diambil dari koleksi resep. '
-        "Aku tidak mengarang bahan atau langkah.</p>"
+        "Saya tidak menambah bahan atau langkah.</p>"
     )
 
 
@@ -241,9 +241,9 @@ def context_bar_html(title: str) -> str:
 def skeleton_html() -> str:
     return _row(
         "rq-chef-av",
-        "K",
+        "AR",
         '<div class="rq-bubble rq-chef-b" role="status" aria-busy="true" aria-live="polite">'
-        '<p class="rq-loading">Koki sedang menyiapkan jawaban…</p>'
+        '<p class="rq-loading">Saya sedang mencari di koleksi…</p>'
         '<div class="rq-skel rq-w90"></div><div class="rq-skel rq-w70"></div>'
         '<div class="rq-skel rq-w55"></div>'
         "</div>",
@@ -259,7 +259,7 @@ def error_panel_html(message: str, *, bare: bool = False) -> str:
     classes = "rq-notice rq-error rq-error-inline" if bare else "rq-notice rq-error"
     return (
         f'<div class="{classes}">'
-        '<p class="rq-error-title">Koki belum bisa menjawab</p>'
+        '<p class="rq-error-title">Jawaban belum tersedia</p>'
         f"<p>{inline(message or chef.ERROR_REPLY)}</p>"
         "</div>"
     )
@@ -268,7 +268,7 @@ def error_panel_html(message: str, *, bare: bool = False) -> str:
 def guardrail_html(message: str) -> str:
     return _row(
         "rq-chef-av",
-        "K",
+        "AR",
         f'<div class="rq-notice rq-guard"><p>{inline(message)}</p></div>',
     )
 
@@ -278,17 +278,17 @@ def message_html(message: state.Message) -> str:
     if message.role == state.ROLE_USER:
         return _row(
             "rq-user-av",
-            "Kk",
+            "A",
             f'<div class="rq-bubble rq-user-b">{inline(message.text)}</div>',
         )
     if message.kind == state.KIND_GUARDRAIL:
         return guardrail_html(message.text)
     if message.kind == state.KIND_ERROR:
-        return _row("rq-chef-av", "K", error_panel_html(message.text))
+        return _row("rq-chef-av", "AR", error_panel_html(message.text))
     if message.kind == state.KIND_EMPTY:
         return _row(
             "rq-chef-av",
-            "K",
+            "AR",
             f'<div class="rq-bubble rq-chef-b">{render_answer(message.text)}</div>',
         )
     if message.kind == state.KIND_DISCOVERY:
@@ -296,7 +296,7 @@ def message_html(message: state.Message) -> str:
         # emits `rq-recipe-title` or `rq-source` — no heading, neutral or not.
         return _row(
             "rq-chef-av",
-            "K",
+            "AR",
             f'<div class="rq-bubble rq-chef-b">{render_answer(message.text)}</div>',
         )
     body = render_answer(message.text, drop_lead=message.title)
@@ -312,6 +312,6 @@ def message_html(message: state.Message) -> str:
         source = f'<p class="rq-source">{label}: {html.escape(message.title)}</p>'
     return _row(
         "rq-chef-av",
-        "K",
+        "AR",
         f'<article class="rq-bubble rq-chef-b">{title}{body}{source}</article>',
     )

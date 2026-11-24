@@ -12,7 +12,7 @@ SOURCE = Source(
     source_url="https://cookpad.com/id/resep/7",
     loves=12,
 )
-RECIPE_TEXT = """Siap, Kak. Ini rendang daging sapi dari koleksiku.
+RECIPE_TEXT = """Siap. Ini rendang daging sapi dari koleksi.
 
 Bahan:
 - 500 g daging sapi, potong 4 cm

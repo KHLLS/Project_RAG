@@ -25,6 +25,10 @@ CHAT_PATH = "chat/completions"
 
 Transport = Callable[..., dict[str, Any]]
 
+# One user-facing message for both unusable-response paths, in the persona's
+# professional register.
+_NO_ANSWER = "Saya belum menerima jawaban yang bisa dibaca. Coba lagi."
+
 
 class ChatError(KenariError):
     """The chat endpoint answered, but without usable assistant text."""
@@ -57,12 +61,10 @@ def chat(
     try:
         content = data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
-        raise ChatError(
-            "Koki tidak mengirim jawaban yang bisa dibaca. Coba lagi."
-        ) from None
+        raise ChatError(_NO_ANSWER) from None
     text = (content or "").strip()
     if not text:
-        raise ChatError("Koki tidak mengirim jawaban yang bisa dibaca. Coba lagi.")
+        raise ChatError(_NO_ANSWER)
 
     usage = data.get("usage")
     usage = usage if isinstance(usage, dict) else {}

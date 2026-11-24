@@ -47,11 +47,11 @@ KIND_ERROR = "error"
 # Exactly three, per the design matrix; the copy is the mockup's.
 SUGGESTIONS: tuple[str, ...] = (
     "Resep rendang daging sapi",
+    "Bantu saya pilih resep",
     "Masak apa yang cepat",
-    "Ayam goreng renyah",
 )
 EMPTY_SUGGESTIONS: tuple[str, ...] = (
-    "Es krim",
+    "Bantu saya pilih resep",
     "Resep rendang daging sapi",
     "Masak apa yang cepat",
 )

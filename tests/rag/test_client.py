@@ -24,7 +24,7 @@ def _config(**overrides):
 
 
 def test_chat_posts_to_chat_completions_with_default_model():
-    recorder = Recorder({"choices": [{"message": {"content": "  Halo Kak.  "}}]})
+    recorder = Recorder({"choices": [{"message": {"content": "  Halo.  "}}]})
 
     text = client.chat(
         [{"role": "user", "content": "resep rendang"}],
@@ -32,7 +32,7 @@ def test_chat_posts_to_chat_completions_with_default_model():
         transport=recorder,
     )
 
-    assert text == "Halo Kak."
+    assert text == "Halo."
     call = recorder.calls[0]
     assert call["url"] == "https://kenari.id/v1/chat/completions"
     assert call["payload"]["model"] == "deepseek-v4-1-flash"
@@ -64,15 +64,27 @@ def test_api_key_never_lands_in_the_payload():
 def test_missing_content_raises_chat_error():
     recorder = Recorder({"choices": []})
 
-    with pytest.raises(client.ChatError):
+    with pytest.raises(client.ChatError) as excinfo:
         client.chat([], config=_config(), transport=recorder)
+
+    assert str(excinfo.value) == (
+        "Saya belum menerima jawaban yang bisa dibaca. Coba lagi."
+    )
+    assert "Koki" not in str(excinfo.value)
+    assert "Kak" not in str(excinfo.value)
 
 
 def test_empty_content_raises_chat_error():
     recorder = Recorder({"choices": [{"message": {"content": "   "}}]})
 
-    with pytest.raises(client.ChatError):
+    with pytest.raises(client.ChatError) as excinfo:
         client.chat([], config=_config(), transport=recorder)
+
+    assert str(excinfo.value) == (
+        "Saya belum menerima jawaban yang bisa dibaca. Coba lagi."
+    )
+    assert "Koki" not in str(excinfo.value)
+    assert "Kak" not in str(excinfo.value)
 
 
 def test_gateway_error_propagates_as_kenari_error():

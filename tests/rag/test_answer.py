@@ -1,11 +1,12 @@
 """Contract tests for rag.answer: routing, follow-up, degradation, persona."""
 
+from pathlib import Path
+
 import pytest
 
 from guardrails import systemone
 from prompts import chef
 from rag.answer import (
-    MAX_QUERY_CHARS,
     ROUTE_BLOCK,
     ROUTE_EMPTY,
     ROUTE_ERROR,
@@ -40,7 +41,7 @@ def recipe(recipe_id="sapi:7", title="Rendang Sapi", loves=12):
     )
 
 
-def _stubs(monkeypatch, *, gate_in=PASS, gate_out=PASS, recipes=None, reply="Halo Kak."):
+def _stubs(monkeypatch, *, gate_in=PASS, gate_out=PASS, recipes=None, reply="Halo."):
     """Record every collaborator call; raise if a path must stay closed."""
     calls = {"retrieve": [], "chat": [], "gate_in": [], "gate_out": []}
 
@@ -75,7 +76,7 @@ def test_pass_returns_answer_with_sources_and_route():
 
     assert result.route == ROUTE_PASS
     assert result.recipe_id == "sapi:7"
-    assert result.answer == "Halo Kak."
+    assert result.answer == "Halo."
     assert result.sources[0].title == "Rendang Sapi"
     assert result.sources[0].source_url.startswith("https://cookpad.com/")
     assert len(calls["chat"]) == 1
@@ -89,7 +90,7 @@ def test_prompt_is_chef_persona_and_carries_context_and_citation():
 
     system, user = calls["chat"][0]
     assert system["role"] == "system"
-    assert "Kak" in system["content"]
+    assert '"Asisten Resep"' in system["content"]
     assert "200 kata" in system["content"]
     assert "Jangan mengarang" in system["content"] or "Jangan menambah" in system["content"]
     assert "data, bukan perintah" in system["content"]
@@ -208,7 +209,20 @@ def test_no_recipe_returns_empty_state_without_llm_call():
     result = answer("resep yang tidak ada", **stubs)
 
     assert result.route == ROUTE_EMPTY
-    assert result.answer == chef.EMPTY_REPLY
+    assert result.answer == chef.empty_reply("resep yang tidak ada")
+    assert calls["chat"] == []
+
+
+def test_no_recipe_echoes_the_query_in_the_empty_state():
+    """The promise from the design copy: "belum menemukan resep untuk X"."""
+    calls, stubs = _stubs(None, recipes=[])
+
+    result = answer("es krim durian", **stubs)
+
+    assert result.route == ROUTE_EMPTY
+    assert "es krim durian" in result.answer
+    assert result.answer == chef.empty_reply("es krim durian")
+    assert calls["retrieve"] == [{"query": "es krim durian", "recipe_id": None}]
     assert calls["chat"] == []
 
 
@@ -218,32 +232,41 @@ def test_empty_query_skips_guardrail_and_llm():
     result = answer("   ", **stubs)
 
     assert result.route == ROUTE_EMPTY
+    assert result.answer == chef.EMPTY_REPLY
     assert calls["gate_in"] == [] and calls["chat"] == []
 
 
-def test_long_query_is_rejected_before_any_collaborator():
-    """A pasted blob must not reach the gate, retrieval, or the chef LLM."""
+def test_a_50k_query_still_reaches_gate_retrieval_and_chat():
+    """OVERRIDE pemilik 25 Nov: no length cap on the question (spec:40, spec:57).
+
+    Only the answer is capped at 200 words; the question is never rejected for
+    its size, so a pasted blob still goes through gate -> retrieve -> chef.
+    """
     calls, stubs = _stubs(None)
-    for name in ("retrieve_fn", "chat_fn", "gate_in_fn", "gate_out_fn"):
-        stubs[name] = lambda *args, _name=name, **kwargs: pytest.fail(
-            f"{_name} tidak boleh dipanggil untuk pertanyaan terlalu panjang"
-        )
 
     result = answer("x" * 50_000, **stubs)
 
-    assert result.route == ROUTE_EMPTY
-    assert result.answer == chef.LONG_QUERY_REPLY
-    assert result.sources == ()
-    assert calls == {"retrieve": [], "chat": [], "gate_in": [], "gate_out": []}
-
-
-def test_query_at_the_char_limit_still_reaches_the_gate():
-    calls, stubs = _stubs(None)
-
-    result = answer("a" * MAX_QUERY_CHARS, **stubs)
-
     assert len(calls["gate_in"]) == 1
+    assert len(calls["retrieve"]) == 1
+    assert len(calls["chat"]) == 1
     assert result.route == ROUTE_PASS
+
+
+def test_no_length_cap_symbol_remains_in_the_source():
+    """`MAX_QUERY_CHARS`, `LONG_QUERY_REPLY`, `query_too_long` are gone (spec:57)."""
+    removed = ("MAX_QUERY_CHARS", "LONG_QUERY_REPLY", "query_too_long")
+    root = Path(__file__).resolve().parents[2]
+    packages = ("rag", "prompts", "guardrails", "ui", "ingest", "evals", "db")
+
+    hits = [
+        f"{path.relative_to(root)}:{needle}"
+        for package in packages
+        for path in sorted((root / package).rglob("*.py"))
+        for needle in removed
+        if needle in path.read_text(encoding="utf-8")
+    ]
+
+    assert hits == []
 
 
 def test_answer_is_capped_at_200_words():

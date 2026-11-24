@@ -6,7 +6,7 @@ Tanggal: 2026-11-24
 
 ## Arah desain
 
-Kertas dapur hangat + hijau herba; satu hal yang menonjol di layar adalah **jawaban yang bisa langsung dimasak**, bukan identitas bot. Persona "Chef Rumahan" hadir lewat bahasa ("Kak"), satuan asli resep, dan langkah bernomor — bukan lewat emoji, ilustrasi, atau warna cantik.
+Kertas dapur hangat + hijau herba; satu hal yang menonjol di layar adalah **jawaban yang bisa langsung dimasak**, bukan identitas bot. Persona "Chef Rumahan" hadir lewat bahasa ("Kak"), satuan asli resep, dan langkah bernomor — bukan lewat emoji, ilustrasi, atau warna cantik. **Delta 25 Nov:** sapaan dan label persona diganti mengikuti `docs/design/persona-profesional-tanya-resep.md`; token, bilah konteks, kartu resep, dan matriks state di file ini tidak berubah.
 
 Dua keputusan yang mengikat:
 
@@ -126,7 +126,7 @@ font = "sans serif"
 | `notice-guardrail` | Fill `guard-soft`, satu paragraf copy standar | menolak |
 | `notice-empty` | Kalimat "belum nemu" + chip saran | nol hasil |
 | `notice-error` | Fill `danger-soft` + satu tombol "Coba lagi" | gagal |
-| `skeleton` | 3 batang tone-step + label "Koki sedang menyiapkan…" | memuat |
+| `skeleton` | 3 batang tone-step + label "Saya sedang mencari di koleksi…" | memuat |
 | `welcome` | Avatar + sapaan + 3 chip saran | percakapan kosong |
 
 ## Matriks state

@@ -24,7 +24,7 @@ QUEUED_KEY = "queued_prompt"
 
 def main() -> None:
     st.set_page_config(
-        page_title="Tanya Resep · Chef Rumahan",
+        page_title="Tanya Resep · Asisten Resep",
         layout="wide",
         initial_sidebar_state="auto",
     )
@@ -49,7 +49,7 @@ def main() -> None:
             chat.fail(state)
         st.rerun()
 
-    typed = st.chat_input("Tanya resep, misalnya: gimana bikin rendang empuk?")
+    typed = st.chat_input("Tanya resep, misalnya: bantu saya pilih resep?")
     queued = st.session_state.pop(QUEUED_KEY, None)
     if (typed or queued) and chat.begin(state, typed or queued):
         st.rerun()

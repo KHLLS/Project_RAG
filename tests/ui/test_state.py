@@ -11,9 +11,9 @@ from ui import state as chat
 
 from support import SOURCE, Recorder, pass_answer
 
-DISCOVERY_TEXT = """Bisa mulai dari Sup Iga Sapi, Tumis Toge Telur, atau Ayam Goreng Kecap, Kak.
+DISCOVERY_TEXT = """Bisa mulai dari Sup Iga Sapi, Tumis Toge Telur, atau Ayam Goreng Kecap.
 
-Aku belum bisa mengurutkan mana paling cepat: koleksiku tidak punya kolom durasi masak."""
+Saya belum bisa mengurutkan mana yang paling cepat: koleksi ini tidak punya kolom durasi masak."""
 
 
 def discovery_answer(**overrides) -> Answer:
@@ -38,6 +38,19 @@ def test_new_state_is_empty_and_offers_exactly_three_suggestions():
     assert len(chat.SUGGESTIONS) == 3
     assert len(set(chat.SUGGESTIONS)) == 3
     assert len(chat.EMPTY_SUGGESTIONS) == 3
+
+
+def test_suggestions_are_the_design_copy_in_order():
+    assert chat.SUGGESTIONS == (
+        "Resep rendang daging sapi",
+        "Bantu saya pilih resep",
+        "Masak apa yang cepat",
+    )
+    assert chat.EMPTY_SUGGESTIONS == (
+        "Bantu saya pilih resep",
+        "Resep rendang daging sapi",
+        "Masak apa yang cepat",
+    )
 
 
 def test_blank_prompt_is_not_sent(recorder):
@@ -658,7 +671,7 @@ def test_clear_context_during_a_new_recipe_error_lets_the_retry_set_its_own_cont
     recorder = Recorder(
         pass_answer(),
         Answer("gagal", (), "error", None),
-        Answer("Siap, Kak. Ini ayam goreng.", (ayam,), "pass", "ayam:3"),
+        Answer("Siap. Ini ayam goreng.", (ayam,), "pass", "ayam:3"),
     )
     state = chat.new_state()
     chat.begin(state, "resep rendang")

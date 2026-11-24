@@ -54,6 +54,12 @@ def test_first_run_is_the_empty_welcome_and_calls_nothing(harness):
     assert len(at.button(key="chip-0").label) > 0
 
 
+def test_composer_placeholder_uses_the_professional_register(harness):
+    at, _ = harness()
+
+    assert at.chat_input[0].proto.placeholder == "Tanya resep, misalnya: bantu saya pilih resep?"
+
+
 def test_plain_rerun_never_calls_the_model(harness):
     at, recorder = harness()
     at.run()
@@ -163,7 +169,7 @@ def test_context_bar_is_off_screen_while_a_new_request_is_in_flight(harness, mon
 
 def test_a_discovery_turn_does_not_put_a_recipe_on_the_bar(harness):
     """A18: after "Masak apa yang cepat" the old recipe is cleared, not re-shown."""
-    at, _ = harness(pass_answer(), Answer("Mulai dari sup atau tumis, Kak.", (), "pass", None, True))
+    at, _ = harness(pass_answer(), Answer("Mulai dari sup atau tumis.", (), "pass", None, True))
     at.chat_input[0].set_value("resep rendang").run()
     assert session_state(at).last_recipe_title == "Rendang Daging Sapi"
 
