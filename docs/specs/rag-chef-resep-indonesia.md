@@ -1,6 +1,6 @@
 # Chatbot RAG Resep Rumahan Indonesia
 
-Status: designed (scope pm 24 Nov; desain uiux 24 Nov diverifikasi lead; gateway LLM diperbarui 24 Nov)
+Status: approved (scope pm 24 Nov; desain uiux 24 Nov diverifikasi lead; reviewer `Verdict: ship` 25 Nov, session `local-b853e1a1297fdb2fd49f7525841881d265be36472ddbfb1ba8c701c20d195937`)
 Pemilik: lead (Hermes)
 Tanggal: 2026-11-24
 
@@ -150,8 +150,8 @@ Routing di kode: `PASS` → lanjut; `BLOCK` → jawaban standar; `REVIEW` → ja
 ## Status evaluasi (25 Nov 2026)
 
 - [x] Data termuat: 29.610 chunk, 14.805 resep, 0 embedding NULL, semua vektor 384 dimensi, 0 judul held-out bocor.
-- [ ] `production.hit_rate >= 0,70` — terukur **0,72** (18/25, top-3), `spec @5 = 0,76`, seed dan fraksi dibaca langsung dari `ingest.load.SEED` / `ingest.load.HELDOUT_FRACTION`, selector EXACT, hit Jaccard 0,50, sesudah dedupe A19 dan DDL 003.
+- [x] `production.hit_rate >= 0,70` — terukur **0,72** (18/25, top-3), `spec @5 = 0,76`, seed dan fraksi dibaca langsung dari `ingest.load.SEED` / `ingest.load.HELDOUT_FRACTION`, selector EXACT, hit Jaccard 0,50, sesudah dedupe A19 dan DDL 003. Centang ini hanya untuk kriteria hit-rate (AC 116); DeepEval faithfulness dan dua rangkaian guardrail di bawah masih belum terukur.
   - Perintah: `./.venv/Scripts/python.exe "C:/Users/kahli/AppData/Local/hermes/profiles/lead/cache/scratch/run_recall_production.py"` — JSON lengkap: `recall_final_245.txt` di folder scratch yang sama (local-only, bukan artefak repo).
-  - Bukti ini masuk commit `fd36727` (`feat(rag,ui,evals): discovery turns, title dedupe, recall evidence and reviewer fixes`); reviewer perlu menutup tujuh temuan sebelumnya sebelum angka dipakai sebagai bukti lulus. Ambang tidak diturunkan. **0,167** adalah `spec.hit_rate @5` baseline vektor murni dan tetap hanya pembanding; lihat OPEN-7.
+  - Bukti ini masuk commit `fd36727` (`feat(rag,ui,evals): discovery turns, title dedupe, recall evidence and reviewer fixes`); reviewer putaran keempat memberi `Verdict: ship` setelah perbaikan state UI di `22da38b`, jadi angka ini dipakai sebagai bukti DoD untuk kriteria hit-rate. Ambang tidak diturunkan. **0,167** adalah `spec.hit_rate @5` baseline vektor murni dan tetap hanya pembanding; lihat OPEN-7.
 - [ ] DeepEval faithfulness `>= 0,80` — belum dijalankan; paket belum ada di `requirements.txt`.
 - [ ] Guardrail output lima pasangan grounded/ungrounded — belum dijalankan sebagai rangkaian berlabel; satu smoke test nyata menghasilkan `REVIEW` pada query rendang.
