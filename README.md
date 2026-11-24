@@ -39,6 +39,18 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 | Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |
 | Data prep | Python stdlib `csv` + Kaggle CLI |
 
+## Database lokal pgvector
+
+Container proyek ini bernama `nlp-pgvector`, image `pgvector/pgvector:pg17`, port host `5433`, volume `nlp-pgvector-data`. Lead membuatnya 24 Nov 2026 atas permintaan pemilik. Migrasi `db/migrations/001_chunks.sql` sudah dijalankan ke database `nlp_recipes`; tabel `chunks` memakai `vector(384)`, indeks HNSW `vector_cosine_ops`, dan constraint unik `(recipe_id, chunk_type)`. Ekstensi vector yang terpasang versi `0.8.7`.
+
+Aplikasi membaca alamat database dari variabel environment `PG_DSN`. Nilainya dibuat saat container dibuat dan sengaja tidak ditulis ke repo, README, atau chat. Bila environment hilang, pemilik bisa membuat ulang container dengan variabel `POSTGRES_PASSWORD` pilihan sendiri lalu mengekspor `PG_DSN` dengan user, host, port, dan nama database yang sama.
+
+```bash
+export PG_DSN='postgresql://nlp:<password>@127.0.0.1:5433/nlp_recipes?sslmode=disable'
+```
+
+Jangan menaruh `<password>` asli di file yang masuk git.
+
 ## Gerbang
 
 1. `pm` mengisi scope → `scoped` (sudah).
@@ -48,4 +60,4 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 
 UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
 
-Prasyarat lingkungan yang masih dibutuhkan pemilik: container pgvector aktif + DSN, dan kunci OpenRouter di environment. Operasi container bukan urusan lead.
+Prasyarat lingkungan yang masih dibutuhkan pemilik: kunci OpenRouter di environment. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector.

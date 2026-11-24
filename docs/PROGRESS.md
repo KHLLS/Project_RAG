@@ -18,11 +18,17 @@
 - Reviewer Hermes memberi `Verdict: ship` (3 axis: held-out global, chunk/migration, rollback) dengan tiga temuan kecil: judul >128 token menghilangkan body, `truncated` belum masuk `report`, dan versi pgvector belum dicek sebelum indeks HNSW. Perbaikannya dikirim ke lane `data` sebagai brief terpisah; ini bukan perubahan cakupan.
 - Perbaikan reviewer sudah masuk commit `31483e5` (`fix(data): handle oversized titles, report truncation, guard pgvector version`). Lead verifikasi ulang: `11 passed`; `report` memuat `truncated: 1503`; 29.610 chunk unik; 0 body kosong; 0 konten >128 token (stub hitung kata); 0 judul held-out bocor. Migrasi masih belum dijalankan karena tidak ada DSN.
 
+## 24 Nov 2026 — pgvector aktif
+
+- Pemilik meminta lead membuat container baru. Lead membuat `nlp-pgvector` memakai `pgvector/pgvector:pg17`, port host `5433`, volume `nlp-pgvector-data`. Container tetap milik proyek ini dan tidak menyentuh stack Sentimen.
+- Reviewer read-only memberi `Verdict: ship` atas diff final migrasi `4961d95..31483e5` sebelum DDL dijalankan. Lead lalu menjalankan `db/migrations/001_chunks.sql`: output `CREATE EXTENSION`, `DO`, `CREATE TABLE`, `CREATE INDEX`, tiga `COMMENT`.
+- Verifikasi database: ekstensi `vector 0.8.7`; tabel `chunks` memiliki `embedding vector(384)`, indeks `chunks_embedding_hnsw_idx` memakai `vector_cosine_ops`, serta constraint unik `(recipe_id, chunk_type)` dan check `chunk_type`.
+- Alamat database hanya ada di variabel environment `PG_DSN` pada sesi ini. Nilainya tidak ditulis ke repo, README, atau chat.
+
 ## Langkah berikutnya
 
-1. `reviewer`: verdict atas diff `4961d95`, lalu lead menanggapi temuan bila ada.
-2. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector setelah DSN tersedia; selaraskan dengan kontrak `chunks`.
-3. Lane `ai-eng`: retrieval + `answer()` setelah tabel terisi; lead verifikasi angka recall/faithfulness.
-4. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
+1. Lane `ai-eng`/`backend`: embed + penulisan ke pgvector memakai `PG_DSN` dari environment; selaraskan dengan kontrak `chunks`.
+2. Lane `ai-eng`: retrieval + `answer()` setelah tabel terisi; lead verifikasi angka recall/faithfulness.
+3. UI Streamlit masuk sprint 2 dengan acuan mockup HTML.
 
-Prasyarat pemilik yang masih terbuka: container pgvector + DSN, kunci OpenRouter.
+Prasyarat pemilik yang masih terbuka: kunci OpenRouter di environment (`OPENROUTER_API_KEY`). API OpenCode yang dipakai lane sudah tersedia dan terpisah dari kunci aplikasi.
