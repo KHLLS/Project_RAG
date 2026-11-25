@@ -123,13 +123,128 @@ def test_guardrail_panel_prints_the_standard_copy_verbatim():
     assert 'class="rq-notice rq-guard"' in html
 
 
-def test_skeleton_is_busy_and_announced():
-    html = components.skeleton_html()
+def test_progress_bubble_is_busy_announced_and_has_three_dots():
+    html = components.progress_html()
 
     assert 'aria-busy="true"' in html
     assert 'role="status"' in html
-    assert "Saya sedang mencari di koleksi…" in html
-    assert html.count("rq-skel") == 3
+    assert components.PROGRESS_LABEL in html
+    assert html.count("<span></span>") == 3
+    assert "rq-skel" not in html
+    assert "rq-dots" in html
+
+
+def test_stream_segments_keep_the_text_exactly():
+    text = pass_answer().answer
+
+    segments = components.stream_segments(text)
+
+    assert "".join(segments) == text
+    assert all(segment.strip() for segment in segments)
+    heads = [segment.split()[0] for segment in segments]
+    assert heads[0] == "Siap."
+
+
+def test_stream_segments_respect_the_word_bounds_and_punctuation():
+    segments = components.stream_segments("satu dua tiga empat lima enam tujuh delapan sembilan.")
+
+    assert len(segments[0].split()) >= components.STREAM_MIN_WORDS
+    assert all(
+        len(segment.split()) <= components.STREAM_MAX_WORDS
+        for segment in segments[:-1]
+    )
+    assert segments[-1].rstrip().endswith(".")
+
+
+def test_two_hundred_words_stay_under_two_seconds():
+    text = " ".join(["kata"] * 200)
+    segments = components.stream_segments(text)
+
+    assert "".join(segments) == text
+    assert len(segments) <= components.STREAM_MAX_SEGMENTS
+    delay = components.stream_delay_ms(len(segments))
+    assert components.STREAM_MIN_MS <= delay <= components.STREAM_MAX_MS
+    assert delay * (len(segments) - 1) < 2000
+
+
+def test_stream_frame_has_one_caret_then_a_source_as_the_last_child():
+    message = chat.Message(
+        chat.ROLE_CHEF,
+        kind=chat.KIND_RECIPE,
+        text=pass_answer().answer,
+        title="Rendang Daging Sapi",
+    )
+    segments = components.stream_segments(message.text)
+
+    writing = components.stream_frame_html(message, segments, 1, turn_id=3)
+    done = components.stream_frame_html(message, segments, len(segments), turn_id=3)
+
+    assert 'aria-busy="true"' in writing
+    assert "rq-caret" in writing
+    assert "Berdasarkan resep" not in writing
+    assert 'aria-busy="false"' in done
+    assert "rq-caret" not in done
+    assert "Berdasarkan resep: Rendang Daging Sapi" in done
+    assert done.index('class="rq-lead"') < done.index("rq-source")
+    assert done.count('role="status"') == 1
+
+
+ONE_LINE_ANSWER = (
+    "Berikut resep Rendang Daging Sapi dari koleksi saya. "
+    "**Bahan:** - 500 gr daging sapi - 1/2 buah kelapa "
+    "- jeruk limau/nipis "
+    "**Bumbu yang dihaluskan:** - 7 siung bawang merah - 3 siung bawang putih "
+    "**Langkah:** 1. Cuci bersih daging. 2. Rebus sampai empuk. "
+    "3. Masak sampai kuah mengering."
+)
+
+
+def test_a_one_line_answer_still_gets_headings_bullets_and_steps():
+    html = components.render_answer(ONE_LINE_ANSWER)
+
+    assert '<h4 class="rq-part-title">Bahan</h4>' in html
+    assert '<h4 class="rq-part-title">Bumbu</h4>' in html
+    assert '<h4 class="rq-part-title">Cara</h4>' in html
+    assert '<ul class="rq-ingredients">' in html
+    assert '<ol class="rq-steps">' in html
+    assert "1/2 buah kelapa" in html
+    assert "jeruk limau/nipis" in html
+    assert "**Bahan:**" not in html
+    assert "**" not in html
+
+
+def test_the_final_stream_frame_is_formatted_not_raw_markdown():
+    message = chat.Message(
+        chat.ROLE_CHEF,
+        kind=chat.KIND_RECIPE,
+        text=ONE_LINE_ANSWER,
+        title="Rendang Daging Sapi",
+    )
+    segments = components.stream_segments(message.text)
+
+    html = components.stream_frame_html(message, segments, len(segments), turn_id=2)
+
+    assert "<ul" in html
+    assert "<ol" in html
+    assert "**Bahan:**" not in html
+    assert "rq-caret" not in html
+
+
+def test_stream_frame_escapes_model_markup_and_carries_no_raw_answer_in_script():
+    message = chat.Message(
+        chat.ROLE_CHEF,
+        kind=chat.KIND_RECIPE,
+        text='<script>alert("x")</script> **tebal**',
+        title=None,
+    )
+    segments = components.stream_segments(message.text)
+
+    html = components.stream_frame_html(message, segments, len(segments), turn_id=1)
+
+    assert "<script>alert" not in html
+    assert "&lt;script&gt;" in html
+    assert "window.__rqScroll" in html
+    assert message.text not in html.split("<script>", 1)[1]
 
 
 def test_welcome_asks_a_question_and_names_the_persona():
@@ -169,11 +284,11 @@ def test_error_panel_uses_the_new_title_and_the_standard_copy():
         components.welcome_html,
         components.brand_html,
         components.side_note_html,
-        components.skeleton_html,
+        components.progress_html,
         lambda: components.error_panel_html(chef.ERROR_REPLY),
         lambda: components.guardrail_html(chef.STANDARD_REPLY),
     ],
-    ids=["header", "welcome", "brand", "side_note", "skeleton", "error_panel", "guardrail"],
+    ids=["header", "welcome", "brand", "side_note", "progress", "error_panel", "guardrail"],
 )
 def test_no_retired_persona_word_survives_on_any_static_surface(surface):
     assert RETIRED_PERSONA.search(surface()) is None

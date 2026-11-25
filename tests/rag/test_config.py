@@ -5,8 +5,10 @@ import pytest
 import rag.config as config_module
 from rag.config import (
     ConfigError,
+    KenariEmbeddingConfig,
     OpenCodeConfig,
     chef_config,
+    embedding_config,
     guardrail_config,
     load_env,
     parse_env,
@@ -200,3 +202,70 @@ def test_pg_dsn_missing_gives_actionable_message():
 
 def test_pg_dsn_reads_value():
     assert pg_dsn(env={"PG_DSN": "postgresql://example"}) == "postgresql://example"
+
+
+def test_embedding_config_defaults_to_qwen3_on_kenari():
+    config = embedding_config(
+        env={
+            "KENARI_API_KEY": "kenari-test",
+            "KENARI_BASE_URL": "https://kenari.test/v1/",
+        }
+    )
+
+    assert isinstance(config, KenariEmbeddingConfig)
+    assert config.base_url == "https://kenari.test/v1"
+    assert config.endpoint("embeddings") == "https://kenari.test/v1/embeddings"
+    assert config.model == "qwen3-embedding-0.6b"
+    assert "kenari-test" not in repr(config)
+    assert "kenari-test" not in str(config)
+
+
+def test_embedding_model_can_be_overridden():
+    config = embedding_config(
+        env={
+            "KENARI_API_KEY": "kenari-test",
+            "KENARI_BASE_URL": "https://kenari.test/v1",
+            "KENARI_EMBEDDING_MODEL": "model-lain",
+        }
+    )
+
+    assert config.model == "model-lain"
+
+
+def test_embedding_config_missing_key_names_the_variable():
+    with pytest.raises(ConfigError, match="KENARI_API_KEY"):
+        embedding_config(env={"KENARI_BASE_URL": "https://kenari.test/v1"})
+
+
+def test_embedding_config_missing_base_url_never_leaks_the_key():
+    with pytest.raises(ConfigError) as excinfo:
+        embedding_config(env={"KENARI_API_KEY": "kenari-secret"})
+
+    message = str(excinfo.value)
+    assert "KENARI_BASE_URL" in message
+    assert "kenari-secret" not in message
+
+
+def test_embedding_config_reads_env_file_and_strips_inline_comment(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "KENARI_API_KEY = kenari-from-file\n"
+        "KENARI_BASE_URL = https://kenari.test/v1 # endpoint embedding\n",
+        encoding="utf-8",
+    )
+
+    config = embedding_config(env_file=env_file)
+
+    assert config.api_key == "kenari-from-file"
+    assert config.base_url == "https://kenari.test/v1"
+
+
+def test_embedding_config_explicit_env_does_not_merge_the_repo_env_file(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "KENARI_API_KEY=kenari-from-file\nKENARI_BASE_URL=https://kenari.test\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigError):
+        embedding_config(env={}, env_file=env_file)

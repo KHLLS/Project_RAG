@@ -1,6 +1,6 @@
 # Project agent lanes — RAG Chef Resep Indonesia
 
-Stack: Python 3 + LangChain + sentence-transformers + PostgreSQL/pgvector + Streamlit + DeepEval.
+Stack: Python 3 + LangChain + Qwen3 via Kenari embeddings + PostgreSQL/pgvector + Streamlit + DeepEval.
 Satu sumber kebenaran: `docs/specs/rag-chef-resep-indonesia.md`. Baca itu sebelum mengubah apa pun.
 
 ## Lanes (file ownership)
@@ -20,7 +20,7 @@ Satu tugas, satu pemilik. Butuh perubahan di luar fence tulis `NEEDS: <lane> <ap
 
 - Dataset: `data/raw/dataset-*.csv`, 8 file, 15.641 baris, header `Title,Ingredients,Steps,Loves,URL`. Tidak di-track git.
 - `recipe_id = <kategori>:<nomor baris>`. `Loves`/`URL` = metadata sitasi, bukan ranking.
-- Embedding 384 dimensi, L2-normalized, `max_seq_length = 128` token. Tabel `chunks` memakai `vector(384)`, cosine + HNSW.
+- Embedding `qwen3-embedding-0.6b` lewat API Kenari, 1024 dimensi, L2-normalized, batch maksimum 64; kolom aktif `chunks.embedding_qwen vector(1024)`, cosine + HNSW. Kolom lama `chunks.embedding vector(384)` tetap sebagai rollback sampai recall dan G2 terukur (ADR 0005).
 - Dua chunk per resep: `bahan` dari `Ingredients`, `langkah` dari `Steps`; satu chunk `lengkap` bila salah satu kosong. Unik pada (`recipe_id`, `chunk_type`).
 - Held-out 5% per kategori, dikelompokkan per judul ternormalisasi (lowercase), seed tetap, tidak di-index.
 - Retrieval: 12 chunk → grup per `recipe_id` → top-3 resep + semua chunk-nya.

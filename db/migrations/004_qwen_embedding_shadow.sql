@@ -1,0 +1,23 @@
+-- 004_qwen_embedding_shadow.sql
+-- Kolom bayangan untuk embedding Qwen3 0.6B (1024 dimensi) lewat API Kenari
+-- (spec `embedding-qwen3-kenari`, Solution 2; ADR 0005).
+--
+-- Kontraknya ADDITIVE dan sengaja sesempit itu:
+--   * `chunks.embedding vector(384)` tetap seperti 001/002 — nullable, data, dan
+--     nilai lamanya tidak disentuh. Itu jalur rollback: aplikasi cukup kembali ke
+--     commit sebelum switch, tanpa DDL terbalik.
+--   * `chunks_embedding_hnsw_idx` (384) tetap ada dan tidak diubah.
+--   * Kolom baru tanpa `NOT NULL` dan tanpa `DEFAULT`: selama backfill ia boleh
+--     NULL, dan vektor default akan jadi embedding palsu yang tidak bisa
+--     dibedakan retrieval dari vektor asli. `NOT NULL` ditunda ke migrasi 006
+--     setelah flip dan evaluasi recall.
+--   * Tidak ada indeks di sini. Indeks HNSW kolom baru dibangun 005 setelah
+--     backfill, supaya 29.610 penulisan vektor tidak memelihara indeks yang belum
+--     dibaca query mana pun.
+--
+-- Rename `embedding` -> `embedding_qwen` ditolak: rename memaksa rollback DDL,
+-- mengubah nama yang dipakai EXPLAIN, dan membuat satu kesalahan migrasi bisa
+-- menghilangkan jalur lama (ADR 0005).
+-- Dieksekusi pemilik container; lane data tidak menjalankan DDL ke database live.
+
+ALTER TABLE chunks ADD COLUMN embedding_qwen vector(1024);

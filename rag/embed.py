@@ -1,47 +1,68 @@
-"""Embed `chunks.content` with the 384-dim multilingual model and write pgvector.
+"""Embed `chunks.content` with Qwen3 0.6B through the Kenari `/embeddings` API.
 
-Spec A1: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, L2
-normalised, `max_seq_length = 128`. Idempotent by construction: a row is picked
-only while `embedding` is NULL or has a dimension other than 384, so a rerun
-after a partial batch writes the rest and nothing else.
+Spec `embedding-qwen3-kenari` / ADR 0005: 1024 dimensions, one request per batch
+of at most 64 texts. No local model library is imported on the runtime path:
+`load_model()` returns the cheap Kenari configuration from `rag.config`, and
+every vector comes from `rag.transport.post_json`.
 
-The model and `psycopg` are imported lazily, so importing this module (and the
-tests that stub them) needs no download and no network.
+Idempotent by construction: a row is picked only while `embedding_qwen` is NULL,
+so a rerun after a partial batch writes the rest and nothing else. Width is
+guaranteed by the column type `vector(1024)`, not by a runtime check, so the
+pending predicate stays a plain NULL test and never scans vector dimensions.
+The API is the source of the vectors; results are put back in input order
+through each item's `index`, and a missing, duplicated, or wrong-width vector is
+an error rather than a silently padded row.
 
-Run: `python -m rag.embed` with `PG_DSN` in the environment. This module does
-not run itself from a test or from another lane.
+Run: `python -m rag.embed` with `PG_DSN`, `KENARI_BASE_URL`, and `KENARI_API_KEY`
+in the environment or in `.env`. This module does not run itself from a test or
+from another lane.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+from dataclasses import replace
 from typing import Any, Callable, Iterable
 
-from . import db
+from . import db, transport
+from .config import ConfigError, embedding_config
 
-MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-EMBEDDING_DIM = 384
-MAX_SEQ_LENGTH = 128
+MODEL_NAME = "qwen3-embedding-0.6b"
+EMBEDDING_DIM = 1024
 BATCH_SIZE = 64
+EMBEDDING_TIMEOUT = 60
 
 PENDING_SQL = """
 SELECT id, content
 FROM chunks
-WHERE embedding IS NULL OR vector_dims(embedding) <> %s
+WHERE embedding_qwen IS NULL
 ORDER BY id
 LIMIT %s
+"""
+"""Rows still waiting for a Qwen vector: a plain NULL test.
+
+Width is not checked here. `chunks.embedding_qwen` is declared `vector(1024)`,
+so a non-NULL value already has 1024 dimensions; adding `vector_dims(...)`
+would scan 29k rows on every retrieval gate for no possible gain.
+
+Only the LIMIT is bound, hence one parameter at the call site.
 """
 
 COUNT_SQL = """
 SELECT count(*)
 FROM chunks
-WHERE embedding IS NULL OR vector_dims(embedding) <> %s
+WHERE embedding_qwen IS NULL
+"""
+"""Number of chunks still missing a Qwen vector.
+
+Same reasoning as `PENDING_SQL`: the `vector(1024)` column type guarantees the
+width, so the count is a NULL test with no parameters.
 """
 
 UPDATE_SQL = """
 UPDATE chunks
-SET embedding = %s::vector, updated_at = now()
+SET embedding_qwen = %s::vector, updated_at = now()
 WHERE id = %s
 """
 
@@ -49,7 +70,7 @@ Logger = Callable[[str], Any]
 
 
 class EmbeddingIncompleteError(RuntimeError):
-    """Similarity search was asked for while chunks still have no vector.
+    """Similarity search was asked for while chunks still have no Qwen vector.
 
     A partially embedded collection answers from a fraction of the recipes
     without failing, so retrieval refuses instead. The message carries the count
@@ -59,36 +80,95 @@ class EmbeddingIncompleteError(RuntimeError):
     def __init__(self, pending: int) -> None:
         self.pending = pending
         super().__init__(
-            f"Masih ada {pending} chunk tanpa embedding. Jalankan "
+            f"Masih ada {pending} chunk tanpa embedding Qwen. Jalankan "
             "python -m rag.embed sampai selesai sebelum bertanya."
         )
 
 
-def load_model(name: str = MODEL_NAME) -> Any:
-    """Load the embedding model with the token window the chunks were cut for."""
-    from sentence_transformers import SentenceTransformer
+def load_model(name: str | None = None) -> Any:
+    """Return the Kenari embedding client settings, not a local model.
 
-    model = SentenceTransformer(name)
-    model.max_seq_length = MAX_SEQ_LENGTH
-    return model
+    Nothing is downloaded and no weights are held; the object is only a
+    base URL, key, and model name. `name` overrides `KENARI_EMBEDDING_MODEL`
+    for the operator CLI, so the environment stays the default.
+    """
+    config = embedding_config()
+    if name and name != config.model:
+        config = replace(config, model=name)
+    return config
 
 
-def embed_texts(model: Any, texts: Iterable[str], *, batch_size: int = BATCH_SIZE) -> list[list[float]]:
-    """Normalised 384-dim vectors for `texts`, in input order."""
-    vectors = model.encode(
-        list(texts),
-        batch_size=batch_size,
-        normalize_embeddings=True,
-        convert_to_numpy=True,
-        show_progress_bar=False,
+def embed_texts(
+    model: Any, texts: Iterable[str], *, batch_size: int = BATCH_SIZE
+) -> list[list[float]]:
+    """Embed `texts` in one `/embeddings` request, returning vectors in input order.
+
+    `batch_size` is capped by `BATCH_SIZE`: the API accepts at most 64 inputs per
+    request, so a caller that asks for more is refused instead of split into
+    silently repeated calls. There is no retry on this path; a transport or
+    response failure surfaces to the caller.
+    """
+    items = list(texts)
+    if not items:
+        return []
+    limit = min(int(batch_size), BATCH_SIZE)
+    if limit < 1:
+        raise ValueError(f"batch_size harus >= 1, bukan {batch_size!r}")
+    if len(items) > limit:
+        raise ValueError(
+            f"satu request embeddings maksimum {limit} teks; diminta {len(items)}"
+        )
+
+    response = transport.post_json(
+        model.endpoint("embeddings"),
+        {"model": model.model, "input": items},
+        api_key=model.api_key,
+        timeout=EMBEDDING_TIMEOUT,
     )
-    result = [[float(value) for value in row] for row in vectors]
-    for vector in result:
-        if len(vector) != EMBEDDING_DIM:
+    return _ordered_vectors(response, len(items))
+
+
+def _ordered_vectors(response: Any, expected: int) -> list[list[float]]:
+    """Vectors from the API response, restored to input order via `index`.
+
+    The response is data, not an ordered list: an item carries its own `index`,
+    so a server that reorders the batch cannot silently attach the wrong recipe
+    to the wrong row. Incomplete data is a hard error, not a partial write.
+    """
+    data = response.get("data") if isinstance(response, dict) else None
+    if not isinstance(data, list) or len(data) != expected:
+        got = len(data) if isinstance(data, list) else 0
+        raise ValueError(
+            f"respons embeddings tidak lengkap: {got} dari {expected} vektor"
+        )
+
+    vectors: list[list[float] | None] = [None] * expected
+    for item in data:
+        if not isinstance(item, dict):
+            raise ValueError("respons embeddings memuat item yang bukan objek")
+        index = item.get("index")
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or not 0 <= index < expected
+        ):
             raise ValueError(
-                f"model menghasilkan vektor {len(vector)} dimensi, skema butuh {EMBEDDING_DIM}"
+                f"respons embeddings memuat index {index!r} di luar rentang input"
             )
-    return result
+        if vectors[index] is not None:
+            raise ValueError(f"respons embeddings memuat index {index} dua kali")
+        embedding = item.get("embedding")
+        if not isinstance(embedding, list) or len(embedding) != EMBEDDING_DIM:
+            got = len(embedding) if isinstance(embedding, list) else "bukan array"
+            raise ValueError(
+                f"respons embeddings memuat vektor {got} dimensi, skema butuh "
+                f"{EMBEDDING_DIM}; vektor tidak dipotong atau di-pad"
+            )
+        vectors[index] = [float(value) for value in embedding]
+
+    if any(vector is None for vector in vectors):
+        raise ValueError("respons embeddings tidak lengkap: ada index yang hilang")
+    return [vector for vector in vectors if vector is not None]
 
 
 def vector_literal(values: Iterable[float]) -> str:
@@ -97,18 +177,25 @@ def vector_literal(values: Iterable[float]) -> str:
 
 
 def count_pending(conn: Any) -> int:
+    """Count chunks whose `embedding_qwen` is still NULL.
+
+    No dimension parameter is sent: `chunks.embedding_qwen` is a `vector(1024)`
+    column, so the column type, not this query, is what guarantees the width.
+    """
     with conn.cursor() as cursor:
-        cursor.execute(COUNT_SQL, (EMBEDDING_DIM,))
+        cursor.execute(COUNT_SQL)
         row = cursor.fetchone()
     return int(row[0])
 
 
 def ensure_embedded(conn: Any) -> None:
-    """Raise `EmbeddingIncompleteError` unless every chunk carries a 384-dim vector.
+    """Raise `EmbeddingIncompleteError` unless every chunk has a Qwen vector.
 
-    Retrieval calls this before touching the vector index: a half-built index
-    silently ranks from a subset, which reads like a wrong answer rather than a
-    setup problem.
+    "Complete" means no NULL `embedding_qwen`: the column is `vector(1024)`, so
+    the type guarantees the width and this gate is a cheap NULL test, not a
+    per-row dimension scan. Retrieval calls this before touching the vector
+    index: a half-built index silently ranks from a subset, which reads like a
+    wrong answer rather than a setup problem.
     """
     pending = count_pending(conn)
     if pending > 0:
@@ -128,13 +215,18 @@ def embed_pending(
     Returns the number of rows written. Each batch commits, so an interruption
     keeps finished work and the next run continues from the pending predicate.
     """
+    if not 1 <= batch_size <= BATCH_SIZE:
+        raise ValueError(
+            f"batch_size harus antara 1 dan {BATCH_SIZE}, bukan {batch_size!r}"
+        )
+
     written = 0
     pending = count_pending(conn)
-    log(f"embed: {pending} chunk menunggu embedding")
+    log(f"embed: {pending} chunk menunggu embedding Qwen")
     while pending and (limit is None or written < limit):
         want = batch_size if limit is None else min(batch_size, limit - written)
         with conn.cursor() as cursor:
-            cursor.execute(PENDING_SQL, (EMBEDDING_DIM, want))
+            cursor.execute(PENDING_SQL, (want,))
             rows = cursor.fetchall()
         if not rows:
             break
@@ -157,16 +249,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Embed pending recipe chunks into pgvector.")
     parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
     parser.add_argument("--limit", type=int, default=None, help="stop after this many rows")
-    parser.add_argument("--model", default=MODEL_NAME)
+    parser.add_argument("--model", default=None, help="override KENARI_EMBEDDING_MODEL")
     args = parser.parse_args(argv)
 
     if not (os.environ.get("PG_DSN") or "").strip():
         print("PG_DSN belum diset; arahkan ke container pgvector lalu jalankan ulang.")
         return 2
 
-    conn = db.connect()
     try:
         model = load_model(args.model)
+    except ConfigError as exc:
+        print(f"embed: {exc}")
+        return 2
+
+    conn = db.connect()
+    try:
         written = embed_pending(
             conn, model, batch_size=args.batch_size, limit=args.limit
         )

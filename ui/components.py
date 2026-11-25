@@ -27,6 +27,9 @@ _HEADINGS = {
     "bahan": "Bahan",
     "bahan bahan": "Bahan",
     "bahan-bahan": "Bahan",
+    "bumbu": "Bumbu",
+    "bumbu halus": "Bumbu",
+    "bumbu yang dihaluskan": "Bumbu",
     "cara": "Cara",
     "cara membuat": "Cara",
     "cara masak": "Cara",
@@ -35,6 +38,26 @@ _HEADINGS = {
     "langkah-langkah": "Cara",
     "langkah memasak": "Cara",
 }
+
+# Models sometimes write the whole answer on one line: `... koleksi saya.
+# **Bahan:** - 500 gr ...`. These turn the separators back into line breaks so
+# the line-based parser above can see the shape. Only whitespace in front of a
+# marker is touched: `1/2`, `limau/nipis` and hyphenated words stay whole.
+_NEWLINE_BEFORE_HEADING = re.compile(
+    r"[ \t]+(?=\*\*\s*(?:bahan(?:\s+bahan)?|bumbu|langkah(?:\s+langkah)?|"
+    r"cara(?:\s+(?:membuat|masak))?|tips)[^*:\n]*:\*\*)",
+    re.IGNORECASE,
+)
+_NEWLINE_BEFORE_BULLET = re.compile(r"[ \t]+(?=[-*\u2022\u00b7]\s)")
+_NEWLINE_BEFORE_STEP = re.compile(r"[ \t]+(?=\d{1,3}[.)]\s)")
+
+
+def _break_inline_markers(text: str) -> str:
+    """Put a newline before a heading, bullet or step number written inline."""
+    flat = (text or "").replace("\r", "")
+    flat = _NEWLINE_BEFORE_HEADING.sub("\n", flat)
+    flat = _NEWLINE_BEFORE_BULLET.sub("\n", flat)
+    return _NEWLINE_BEFORE_STEP.sub("\n", flat)
 
 
 @dataclass(frozen=True)
@@ -91,7 +114,7 @@ def parse_answer(text: str) -> ParsedAnswer:
         current = builder
         return builder
 
-    for raw in (text or "").replace("\r", "").split("\n"):
+    for raw in _break_inline_markers(text).split("\n"):
         line = raw.strip()
         if not line:
             flush_paragraph()
@@ -238,16 +261,143 @@ def context_bar_html(title: str) -> str:
     )
 
 
-def skeleton_html() -> str:
-    return _row(
-        "rq-chef-av",
-        "AR",
-        '<div class="rq-bubble rq-chef-b" role="status" aria-busy="true" aria-live="polite">'
-        '<p class="rq-loading">Saya sedang mencari di koleksi…</p>'
-        '<div class="rq-skel rq-w90"></div><div class="rq-skel rq-w70"></div>'
-        '<div class="rq-skel rq-w55"></div>'
-        "</div>",
+PROGRESS_LABEL = "Saya sedang mencari resep dan menyiapkan jawabannya…"
+
+# Display segmentation for the approved text. These are not gateway tokens: the
+# whole answer already passed the output gate before the first one is rendered.
+STREAM_MIN_WORDS = 3
+STREAM_MAX_WORDS = 8
+# 31 segments at the 60 ms floor keep a 200-word answer under two seconds; very
+# long answers merge adjacent segments instead of stretching the cadence.
+STREAM_MAX_SEGMENTS = 31
+STREAM_MIN_MS = 60
+STREAM_MAX_MS = 120
+STREAM_BUDGET_MS = 1900
+
+_TOKEN = re.compile(r"\S+\s*")
+_SENTENCE_END = (".", "!", "?", "…")
+
+# Autoscroll decision, locked once per turn. The script carries no model text;
+# the text itself is escaped server-side into the frame.
+_AUTOSCROLL = """<script>
+(function(){
+  var t=document.querySelector('.st-key-thread');
+  if(!t)return;
+  var m=window.matchMedia('(max-width: 820px)').matches;
+  var s=window.__rqScroll;
+  if(!s||s.turn!==%d){
+    s={turn:%d,mobile:m,stick:!m&&(t.scrollHeight-t.scrollTop-t.clientHeight)<=24};
+    window.__rqScroll=s;
+  }
+  if(s.stick&&!s.mobile){t.scrollTop=t.scrollHeight;}
+}})();
+</script>"""
+
+
+def _word_count(text: str) -> int:
+    return len(re.findall(r"\S+", text))
+
+
+def stream_segments(text: str) -> tuple[str, ...]:
+    """Cut approved prose into display segments of 3-8 words or to punctuation.
+
+    Whitespace is kept exactly: `"".join(stream_segments(text)) == text`. A
+    sentence end closes a segment once it has enough words, and an eight-word
+    run closes one regardless. When the result would exceed `STREAM_MAX_SEGMENTS`
+    (only very long answers), the smallest neighbouring pair is merged so the
+    total can still stay under two seconds; that is a display compromise, never
+    a guardrail decision.
+    """
+    segments: list[str] = []
+    current: list[str] = []
+    words = 0
+    for token in _TOKEN.findall(text or ""):
+        current.append(token)
+        words += 1
+        if words >= STREAM_MAX_WORDS or (
+            words >= STREAM_MIN_WORDS and token.rstrip().endswith(_SENTENCE_END)
+        ):
+            segments.append("".join(current))
+            current = []
+            words = 0
+    if current:
+        segments.append("".join(current))
+    while len(segments) > STREAM_MAX_SEGMENTS:
+        best = min(
+            range(len(segments) - 1),
+            key=lambda index: _word_count(segments[index])
+            + _word_count(segments[index + 1]),
+        )
+        segments[best : best + 2] = [segments[best] + segments[best + 1]]
+    return tuple(segments)
+
+
+def stream_delay_ms(count: int) -> int:
+    """Milliseconds between segments: 60-120 ms, tuned to a 1.9 s budget."""
+    if count <= 0:
+        return STREAM_MIN_MS
+    return max(STREAM_MIN_MS, min(STREAM_MAX_MS, STREAM_BUDGET_MS // count))
+
+
+def _live_status(text: str) -> str:
+    return f'<p class="rq-sr-only" role="status" aria-live="polite">{text}</p>'
+
+
+def _source_text(message: state.Message) -> str:
+    if not message.title:
+        return ""
+    label = "Berdasarkan resep" if message.kind == state.KIND_RECIPE else "Masih merujuk"
+    return f"{label}: {message.title}"
+
+
+def progress_html() -> str:
+    """The waiting bubble that replaces the skeleton; no answer text is in it."""
+    body = (
+        '<article class="rq-bubble rq-chef-b" aria-busy="true">'
+        f'<p class="rq-progress-label">{PROGRESS_LABEL}</p>'
+        '<div class="rq-dots" aria-hidden="true"><span></span><span></span>'
+        "<span></span></div></article>"
+        + _live_status("Pertanyaan sedang diproses.")
     )
+    return _row("rq-chef-av", "AR", body)
+
+
+def stream_frame_html(
+    message: state.Message,
+    segments: tuple[str, ...],
+    count: int,
+    *,
+    turn_id: int,
+) -> str:
+    """One frame of the live bubble: the formatted answer up to `count`, caret, source.
+
+    The text comes from the stored, gate-approved message and goes through the
+    same `render_answer` as the settled bubble, so a one-line answer shows its
+    headings and lists while it streams; nothing is escaped twice and no
+    markdown reaches the frame. The only script is the fixed autoscroll helper.
+    Source appears only in the final frame, as the last child of the bubble.
+    """
+    text = "".join(segments[:count])
+    done = count >= len(segments)
+    caret = "" if done else '<span class="rq-caret" aria-hidden="true"></span>'
+    source = ""
+    if done:
+        label = _source_text(message)
+        if label:
+            source = f'<p class="rq-source">{html.escape(label)}</p>'
+    if done:
+        status = _live_status("Jawaban selesai.")
+    elif count == 1:
+        status = _live_status("Jawaban sedang ditulis.")
+    else:
+        status = _live_status("")
+    body = (
+        f'<article class="rq-bubble rq-chef-b" aria-busy="{"false" if done else "true"}">'
+        f'<div class="rq-stream-text">{render_answer(text, drop_lead=message.title)}</div>'
+        f"{caret}{source}</article>"
+        f"{status}{_AUTOSCROLL % (turn_id, turn_id)}"
+    )
+    return _row("rq-chef-av", "AR", body)
 
 
 def error_panel_html(message: str, *, bare: bool = False) -> str:

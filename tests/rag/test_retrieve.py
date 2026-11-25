@@ -207,12 +207,12 @@ def _flat(sql):
 def test_search_sql_fuses_cosine_and_title_trigram_with_both_weights():
     sql = _flat(SEARCH_SQL)
 
-    assert "embedding <=> %s::vector AS distance" in sql
+    assert "embedding_qwen <=> %s::vector AS distance" in sql
     assert "similarity(title, %s::text) AS lexical_score" in sql
     assert f"{VECTOR_WEIGHT} * (1 - distance)" in sql
     assert f"{LEXICAL_WEIGHT} * lexical_score" in sql
     assert "AS score" in sql
-    assert "embedding IS NOT NULL" in sql
+    assert "embedding_qwen IS NOT NULL" in sql
     # A5/A16: popularity is provenance, never a ranking key.
     assert "loves" not in sql.split("ORDER BY", 1)[1]
 
@@ -251,11 +251,11 @@ def test_search_sends_vector_text_and_limit_in_that_order():
         def cursor(self):
             return Cursor()
 
-    _search(Conn(), [0.25] * 384, "rendang padang", 12)
+    _search(Conn(), [0.25] * 1024, "rendang padang", 12)
 
     params = seen["params"]
     assert len(params) == 3
-    assert params[0] == "[" + ",".join(["0.25"] * 384) + "]"
+    assert params[0] == "[" + ",".join(["0.25"] * 1024) + "]"
     assert params[1] == "rendang padang"
     assert params[2] == 12
     assert seen["sql"].count("%s") == 3
@@ -287,7 +287,7 @@ def test_search_honours_custom_weights_without_becoming_a_bind_parameter():
 
     _search(
         Conn(),
-        [0.0] * 384,
+        [0.0] * 1024,
         "sate ayam",
         5,
         vector_weight=0.7,
@@ -381,7 +381,7 @@ class RecordingCursor:
             ]
         # Both scored statements carry this filter; the candidate statement does
         # not, and the SET/RESET statements never reach `fetchall` in the test.
-        if "embedding IS NOT NULL" in sql:
+        if "embedding_qwen IS NOT NULL" in sql:
             return self.conn.scored_rows
         return []
 
@@ -450,7 +450,7 @@ def test_search_accepts_exactly_what_the_two_caps_can_nominate():
 
     conn = RecordingConn(range(1, MAX_CANDIDATES + 1))
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     score_sql, _ = _candidate_statement(conn)
     assert "id = ANY(ARRAY[1,2," in score_sql
@@ -461,7 +461,7 @@ def test_search_refuses_an_id_list_larger_than_the_caps():
     conn = RecordingConn(range(1, 29_611))
 
     with pytest.raises(RuntimeError) as excinfo:
-        _search(conn, [0.0] * 384, "ayam", 12)
+        _search(conn, [0.0] * 1024, "ayam", 12)
 
     message = str(excinfo.value)
     assert "29610" in message
@@ -482,7 +482,7 @@ def _candidate_statement(conn):
 def test_search_scores_only_the_candidates_the_index_paths_nominated():
     conn = RecordingConn([11, 17, 23])
 
-    _search(conn, [0.25] * 384, "tempe orek", 12)
+    _search(conn, [0.25] * 1024, "tempe orek", 12)
 
     score_sql, params = _candidate_statement(conn)
     # The fused score runs over exactly three rows, the ones the index paths
@@ -497,7 +497,7 @@ def test_search_scores_only_the_candidates_the_index_paths_nominated():
 def test_search_never_scores_the_whole_collection_when_no_candidate_is_nominated():
     conn = RecordingConn([])
 
-    _search(conn, [0.0] * 384, "resep yang tidak ada", 12)
+    _search(conn, [0.0] * 1024, "resep yang tidak ada", 12)
 
     score_sql, _ = _candidate_statement(conn)
     assert "id = ANY(ARRAY[]::bigint[])" in score_sql
@@ -507,7 +507,7 @@ def test_search_never_scores_the_whole_collection_when_no_candidate_is_nominated
 def test_candidate_step_opens_the_hnsw_search_to_the_candidate_cap():
     conn = RecordingConn([5])
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     assert f"SET hnsw.ef_search = {VECTOR_CANDIDATES}" in statements
@@ -520,7 +520,7 @@ def test_candidate_step_restores_a_session_set_value_under_autocommit():
     """One session, 25 queries: `evals.recall` may have set its own value."""
     conn = RecordingConn([5], previous_ef="100", source="session")
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     widened = statements.index(f"SET hnsw.ef_search = {VECTOR_CANDIDATES}")
@@ -541,7 +541,7 @@ def test_candidate_step_resets_a_session_that_is_at_the_server_default():
     """A `SET 40` would leave an explicit setting where the session had none."""
     conn = RecordingConn([5], previous_ef="40", source="default")
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     assert "RESET hnsw.ef_search" in statements
@@ -554,7 +554,7 @@ def test_candidate_step_preserves_an_explicit_set_to_the_default_value():
     """Same 40, different source: a caller's `SET 40` must not become a `RESET`."""
     conn = RecordingConn([5], previous_ef="40", source="session")
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     assert "SET hnsw.ef_search = 40" in statements
@@ -571,7 +571,7 @@ def test_candidate_step_resets_when_the_backend_does_not_know_the_parameter(
     """NULL here means pgvector is not loaded yet, not that the session is clean."""
     conn = RecordingConn([5], previous_ef=previous_ef, source=source)
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     assert "RESET hnsw.ef_search" in statements
@@ -590,7 +590,7 @@ def test_candidate_step_scopes_the_widening_to_the_callers_transaction():
         [5], previous_ef="20", source="session", in_transaction=True
     )
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     widened = statements.index(f"SET LOCAL hnsw.ef_search = {VECTOR_CANDIDATES}")
@@ -613,7 +613,7 @@ def test_candidate_step_restores_to_default_inside_a_transaction_when_unknown():
         [5], previous_ef=None, source=None, in_transaction=True
     )
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     statements = [sql for sql, _ in conn.executed]
     assert "SET LOCAL hnsw.ef_search TO DEFAULT" in statements
@@ -624,7 +624,7 @@ def test_candidate_step_restores_the_hnsw_search_even_when_the_fetch_fails():
     conn = RecordingConn([5], fail_fetch=True, previous_ef="100")
 
     with pytest.raises(RuntimeError):
-        _search(conn, [0.0] * 384, "ayam goreng", 12)
+        _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     assert conn.executed[-1][0] == "SET hnsw.ef_search = 100"
 
@@ -634,7 +634,7 @@ def test_custom_weights_keep_the_candidate_cap_and_the_three_binds():
 
     _search(
         conn,
-        [0.0] * 384,
+        [0.0] * 1024,
         "sate ayam",
         5,
         vector_weight=0.7,
@@ -686,7 +686,7 @@ def test_capped_rows_are_trusted_when_a_zero_distance_chunk_cannot_reach_the_twe
         scored_rows=[scored_row(f"ayam:{n}", 0.90 - n * 0.01) for n in range(12)],
     )
 
-    _search(conn, [0.0] * 384, "ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "ayam goreng", 12)
 
     assert _full_scan_statements(conn) == []
     assert not any("id <> ALL" in sql for sql, _ in conn.executed)
@@ -701,11 +701,11 @@ def test_capped_rows_are_trusted_when_the_exact_band_holds_no_dropped_chunk():
         risk_hit=False,
     )
 
-    _search(conn, [0.0] * 384, "resep ayam goreng", 12)
+    _search(conn, [0.0] * 1024, "resep ayam goreng", 12)
 
     assert _full_scan_statements(conn) == []
     band = next(sql for sql, _ in conn.executed if "id <> ALL" in sql)
-    assert "embedding <=> %s::vector <= %s" in band
+    assert "embedding_qwen <=> %s::vector <= %s" in band
     # The band is derived from the twelfth score, not from an HNSW distance.
     assert "distance_cut" not in band
 
@@ -719,7 +719,7 @@ def test_full_scan_answers_when_the_exact_band_contains_a_dropped_chunk():
         risk_hit=True,
     )
 
-    _search(conn, [0.0] * 384, "resep", 12)
+    _search(conn, [0.0] * 1024, "resep", 12)
 
     assert _full_scan_statements(conn) != []
     full, params = conn.executed[-1]
@@ -748,7 +748,7 @@ def test_guard_and_sql_share_one_rounded_weight_at_the_band_boundary():
 
     _search(
         conn,
-        [0.0] * 384,
+        [0.0] * 1024,
         "resep ayam",
         12,
         vector_weight=0.5000006,
@@ -776,7 +776,7 @@ def test_negative_weights_are_refused_before_any_statement_runs():
 
     conn = RecordingConn([5])
     with pytest.raises(ValueError):
-        _search(conn, [0.0] * 384, "ayam goreng", 12, vector_weight=-0.5)
+        _search(conn, [0.0] * 1024, "ayam goreng", 12, vector_weight=-0.5)
 
     assert conn.executed == []
 
@@ -791,7 +791,7 @@ def test_full_scan_answers_when_the_vector_branch_did_not_fill():
         scored_rows=[scored_row("ayam:1", 0.9)],
     )
 
-    _search(conn, [0.0] * 384, "ayam", 12)
+    _search(conn, [0.0] * 1024, "ayam", 12)
 
     assert _full_scan_statements(conn) != []
 
@@ -799,7 +799,7 @@ def test_full_scan_answers_when_the_vector_branch_did_not_fill():
 def test_full_scan_answers_when_the_cap_returns_fewer_rows_than_asked():
     conn = RecordingConn([1, 2], scored_rows=[scored_row("ayam:1", 0.9)])
 
-    _search(conn, [0.0] * 384, "ayam", 12)
+    _search(conn, [0.0] * 1024, "ayam", 12)
 
     assert _full_scan_statements(conn) != []
 
@@ -816,7 +816,7 @@ def test_retrieve_asks_for_twelve_chunks_then_adds_all_recipe_chunks(monkeypatch
     full = hits + extra
     seen = {}
 
-    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.1] * 384)
+    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.1] * 1024)
 
     def fake_search(conn, vector, query, limit, **kwargs):
         seen["limit"] = limit
@@ -863,7 +863,7 @@ def test_similarity_refuses_to_answer_while_embeddings_are_pending(monkeypatch):
 
 
 def test_similarity_runs_when_every_chunk_is_embedded(monkeypatch):
-    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.0] * 384)
+    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.0] * 1024)
     monkeypatch.setattr(
         retrieve_module,
         "_search",
@@ -924,7 +924,7 @@ def test_unknown_last_recipe_falls_back_to_similarity(monkeypatch):
             return []
         return [row("sapi:7", "bahan", None)]
 
-    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.0] * 384)
+    monkeypatch.setattr(retrieve_module, "_embed_query", lambda query: [0.0] * 1024)
     monkeypatch.setattr(
         retrieve_module,
         "_search",
@@ -973,7 +973,7 @@ def test_warm_up_loads_the_model_once_per_process(monkeypatch):
     model = object()
 
     def explode(*args, **kwargs):
-        raise AssertionError("warm_up hanya memuat model, tidak meng-encode")
+        raise AssertionError("warm_up hanya menyiapkan konfigurasi, tidak meng-encode")
 
     monkeypatch.setattr(
         retrieve_module.embed, "load_model", lambda: loads.append(1) or model
@@ -1001,7 +1001,7 @@ def test_embed_query_reuses_the_model_loaded_by_warm_up(monkeypatch):
 
     def fake_embed_texts(used_model, texts, **kwargs):
         encoded.append((used_model, list(texts)))
-        return [[0.5] * 384]
+        return [[0.5] * 1024]
 
     monkeypatch.setattr(retrieve_module.embed, "embed_texts", fake_embed_texts)
 
@@ -1010,7 +1010,7 @@ def test_embed_query_reuses_the_model_loaded_by_warm_up(monkeypatch):
 
     assert loads == [1]
     assert encoded == [(model, ["resep rendang"])]
-    assert vector == [0.5] * 384
+    assert vector == [0.5] * 1024
 
 
 def test_first_query_loads_once_when_warm_up_never_ran(monkeypatch):
@@ -1022,7 +1022,7 @@ def test_first_query_loads_once_when_warm_up_never_ran(monkeypatch):
         retrieve_module.embed, "load_model", lambda: loads.append(1) or model
     )
     monkeypatch.setattr(
-        retrieve_module.embed, "embed_texts", lambda used, texts, **kwargs: [[0.0] * 384]
+        retrieve_module.embed, "embed_texts", lambda used, texts, **kwargs: [[0.0] * 1024]
     )
 
     _embed_query("pertama")
@@ -1074,7 +1074,7 @@ def test_warm_up_and_first_query_share_one_model_when_they_race(monkeypatch):
 
     def fake_embed_texts(used_model, texts, **kwargs):
         encoded.append((used_model, list(texts)))
-        return [[0.0] * 384 for _ in texts]
+        return [[0.0] * 1024 for _ in texts]
 
     def no_dsn():
         raise AssertionError("warm-up dan query tidak boleh membuka koneksi database")
@@ -1141,7 +1141,7 @@ def _query_vector(conn, query):
     """A real query embedding, read from the collection so no model is needed."""
     with conn.cursor() as cursor:
         cursor.execute(
-            "SELECT embedding::text FROM chunks WHERE title %% %s::text "
+            "SELECT embedding_qwen::text FROM chunks WHERE title %% %s::text "
             "ORDER BY similarity(title, %s::text) DESC, id ASC LIMIT 1",
             (query, query),
         )
@@ -1256,7 +1256,7 @@ class _StatementLogCursor:
 
 _NEAREST_CUT_SQL = (
     "SELECT max(distance) FROM ("
-    "  SELECT embedding <=> %s::vector AS distance FROM chunks"
+    "  SELECT embedding_qwen <=> %s::vector AS distance FROM chunks"
     "  ORDER BY distance LIMIT %s"
     ") AS nearest"
 )
@@ -1268,7 +1268,7 @@ def _exact_top_neighbours(conn, literal, k):
         cursor.execute("SET LOCAL enable_indexscan = off")
         cursor.execute("SET LOCAL enable_bitmapscan = off")
         cursor.execute(
-            "SELECT id, embedding <=> %s::vector AS distance FROM chunks "
+            "SELECT id, embedding_qwen <=> %s::vector AS distance FROM chunks "
             "ORDER BY distance LIMIT %s",
             (literal, k),
         )
@@ -1312,7 +1312,7 @@ def test_candidate_step_keeps_a_transaction_local_value_local_across_commit():
             cursor.execute("SELECT current_setting('hnsw.ef_search')")
             assert cursor.fetchone()[0] == "20"
 
-        literal = retrieve_module.embed.vector_literal([0.0] * 384)
+        literal = retrieve_module.embed.vector_literal([0.0] * 1024)
         ids, nearest, _ = _candidates(conn, literal, "ayam")
         assert ids, "kandidat kosong: premise tes tidak terpenuhi"
         # The `SET LOCAL` widening has to be in effect for the candidate query,
@@ -1352,7 +1352,7 @@ def test_candidate_step_returns_a_fresh_session_to_the_default_source():
             )
             assert cursor.fetchone() == ("40", "default")
 
-        literal = retrieve_module.embed.vector_literal([0.0] * 384)
+        literal = retrieve_module.embed.vector_literal([0.0] * 1024)
         ids, _, _ = _candidates(conn, literal, "ayam")
         assert ids, "kandidat kosong: premise tes tidak terpenuhi"
 
@@ -1397,7 +1397,7 @@ def test_housekeeping_does_not_replace_the_error_that_aborted_the_transaction(
             CANDIDATE_SQL.replace("SELECT candidate.id,", "SELECT candidate.id, 1 / 0,"),
         )
 
-        literal = retrieve_module.embed.vector_literal([0.0] * 384)
+        literal = retrieve_module.embed.vector_literal([0.0] * 1024)
         with pytest.raises(psycopg.Error) as failure:
             _candidates(conn, literal, "ayam")
 

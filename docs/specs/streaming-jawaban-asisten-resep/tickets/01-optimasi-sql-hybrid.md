@@ -4,7 +4,9 @@
 
 **Blocked by:** None. `pm` sudah memutuskan masuk W49/Sprint 2 pada 2026-12-06. Pemanasan embedding dan launcher repo sudah selesai sebagai tiket terpisah.
 
-**Status:** reviewer putaran keempat `Verdict: ship`; commit lokal disusun, merge ke `main` menunggu pemilik
+**Gerbang pasca-migrasi (keputusan `pm` 26 Nov 2026):** G1 `retrieval_core p50 ≤0,5 detik` tetap angka tiket ini; G2 `ask_end_to_end p50 ≤1,2 detik` diukur 10 sampel dalam satu proses setelah pemanasan, hanya setelah vektor 1024 terpasang, dengan embedding sekali per query tanpa retry. G2 tidak boleh diisi perkiraan `0,34 + 0,74`; bila tidak terukur, flip 1024 ditahan. Rincian di `docs/sprint/2026-W49.md` baris 109.
+
+**Status:** reviewer putaran keempat `Verdict: ship` untuk SQL hybrid; commit lokal disusun, merge ke `main` menunggu pemilik. G2/recall Qwen masih gerbang migrasi 1024, bukan verdict ulang tiket SQL ini.
 
 ## Konteks terukur
 

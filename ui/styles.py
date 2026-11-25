@@ -130,12 +130,25 @@ border:0;box-shadow:none;min-height:48px;padding:0 var(--rq-s6);width:auto;}}
 [class*="st-key-notice-"] button:hover{{background:var(--rq-accent-strong);color:var(--rq-surface);}}
 [class*="st-key-notice-"] button p{{font-size:14px;font-weight:700;}}
 
-/* Loading */
-.rq-loading{{margin:0 0 var(--rq-s4);color:var(--rq-muted);font-size:16px;line-height:1.55;}}
-.rq-skel{{height:12px;border-radius:var(--rq-pill);background:var(--rq-sunken);
-margin-bottom:var(--rq-s3);}}
-.rq-skel:last-child{{margin-bottom:0;}}
-.rq-w90{{width:90%;}}.rq-w70{{width:70%;}}.rq-w55{{width:55%;}}
+/* Progress and writing — one live bubble, no skeleton, no fake percentage */
+.rq-progress-label{{margin:0;color:var(--rq-muted);font-size:16px;line-height:1.55;
+max-width:62ch;}}
+.rq-dots{{display:flex;gap:var(--rq-s2);margin-top:var(--rq-s3);}}
+.rq-dots span{{width:6px;height:6px;border-radius:50%;background:var(--rq-accent);
+animation:rq-dot 1.2s ease-in-out infinite;}}
+.rq-dots span:nth-child(2){{animation-delay:.2s;}}
+.rq-dots span:nth-child(3){{animation-delay:.4s;}}
+@keyframes rq-dot{{0%,100%{{opacity:.35;}}50%{{opacity:1;}}}}
+.rq-answer-lead{{font-size:18px;line-height:1.5;margin:0;max-width:62ch;}}
+.rq-stream-text{{white-space:pre-wrap;}}
+.rq-caret{{display:inline-block;width:2px;height:1em;background:var(--rq-accent);
+vertical-align:-.14em;margin-left:2px;animation:rq-caret 1s steps(1,end) infinite;}}
+@keyframes rq-caret{{0%,49%{{opacity:1;}}50%,100%{{opacity:0;}}}}
+.rq-sr-only{{position:absolute;width:1px;height:1px;overflow:hidden;
+clip:rect(0 0 0 0);white-space:nowrap;}}
+@media (prefers-reduced-motion:reduce){{
+  .rq-dots span,.rq-caret{{animation:none;opacity:1;}}
+}}
 
 /* Welcome */
 .rq-welcome{{max-width:56ch;padding:var(--rq-s4) 0 var(--rq-s6);}}

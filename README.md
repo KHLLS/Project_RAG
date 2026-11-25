@@ -31,7 +31,7 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 | Lapisan | Pilihan |
 |---|---|
 | Orkestrasi | LangChain (Python) |
-| Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 dim, L2, 128 token |
+| Embedding | `qwen3-embedding-0.6b` lewat API Kenari `/embeddings`, 1024 dim, L2, batch 64 |
 | Vector store | PostgreSQL + pgvector, cosine, HNSW |
 | LLM koki | model `deepseek-v4.1-flash` lewat OpenCode Go chat completions (`OPEN-1`, ADR 0003) |
 | Guardrail | System One `jev-1.14` lewat OpenCode Go (`OPEN-2`, `OPEN-3`, ADR 0004) |
@@ -51,7 +51,7 @@ export PG_DSN='postgresql://nlp:[REDACTED]@127.0.0.1:5433/nlp_recipes?sslmode=di
 
 Jangan menaruh `<password>` asli di file yang masuk git.
 
-Salin `.env.example` ke `.env` lalu isi nilai lokal Anda di sana. Untuk menyalakan UI dengan pemanasan embedding, jalankan `python run_streamlit.py`. Perintah `streamlit run ui/app.py` langsung tidak memuat `.env` ke `os.environ`, jadi pemanasan tidak aktif.
+Salin `.env.example` ke `.env` lalu isi nilai lokal Anda di sana. Embedding memakai API Kenari: isi `KENARI_BASE_URL`, `KENARI_API_KEY`, dan opsional `KENARI_EMBEDDING_MODEL` (default `qwen3-embedding-0.6b`). Untuk menyalakan UI, jalankan `python run_streamlit.py`; launcher memuat `.env` sebelum aplikasi dan tetap menyiapkan klien embedding di latar belakang, tanpa memuat bobot lokal. Perintah `streamlit run ui/app.py` langsung tidak memuat `.env` ke `os.environ`, jadi konfigurasi embedding tidak aktif.
 
 ## Gerbang
 

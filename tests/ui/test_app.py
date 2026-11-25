@@ -6,12 +6,14 @@ These tests drive the real `ui/app.py` through Streamlit's AppTest harness with
 
 from __future__ import annotations
 
+import html as html_lib
 from pathlib import Path
 
 import pytest
 
 from prompts import chef
 from rag.answer import Answer
+from ui import components
 from ui import state as chat
 
 from support import Recorder, pass_answer
@@ -43,6 +45,14 @@ def session_state(at) -> chat.ChatState:
 
 def has_widget(collection, key: str) -> bool:
     return any(getattr(element, "key", None) == key for element in collection)
+
+
+def page_html(at) -> str:
+    return "\n".join(
+        element.value
+        for element in at.html
+        if not element.value.lstrip().startswith("<style")
+    )
 
 
 def test_first_run_is_the_empty_welcome_and_calls_nothing(harness):
@@ -257,3 +267,107 @@ def test_no_streamlit_exception_on_any_state(harness):
     assert not at.exception
     at.chat_input[0].set_value("resep rendang").run()
     assert not at.exception
+
+
+def test_the_waiting_frame_is_the_progress_bubble_not_a_skeleton(harness, monkeypatch):
+    """The progress bubble must be in the page before `answer()` returns."""
+    import streamlit as st
+
+    at, _ = harness(pass_answer())
+    real_rerun = st.rerun
+    frames = {"count": 0}
+
+    def rerun_then_freeze(*args, **kwargs):
+        frames["count"] += 1
+        if frames["count"] == 1:
+            real_rerun(*args, **kwargs)
+
+    monkeypatch.setattr(chat, "resolve", lambda state, ask: None)
+    monkeypatch.setattr(st, "rerun", rerun_then_freeze)
+
+    at.chat_input[0].set_value("resep rendang").run()
+
+    html = page_html(at)
+    assert components.PROGRESS_LABEL in html
+    assert "rq-dots" in html
+    assert "rq-skel" not in html
+    assert 'aria-busy="true"' in html
+    assert session_state(at).status == chat.STATUS_PROGRESS
+
+
+def test_a_pass_turn_ends_on_the_approved_text_with_its_source_and_no_caret(harness):
+    at, recorder = harness(pass_answer())
+    at.chat_input[0].set_value("resep rendang").run()
+
+    assert recorder.calls == [("resep rendang", None)]
+    html = page_html(at)
+    assert "Siap. Ini rendang daging sapi dari koleksi." in html
+    assert "Berdasarkan resep: Rendang Daging Sapi" in html
+    assert "rq-caret" not in html
+    assert 'aria-busy="false"' in html
+    assert session_state(at).status == chat.STATUS_IDLE
+    assert session_state(at).stream_index is None
+
+
+CHEF_BUBBLE = 'class="rq-bubble rq-chef-b"'
+ANSWER_LEAD = "Siap. Ini rendang daging sapi dari koleksi."
+
+
+def test_a_pass_turn_never_draws_the_live_chef_bubble_twice(harness, monkeypatch):
+    """The thread must skip the one message the live slot owns.
+
+    `_apply()` stores the approved text and points `stream_index` at it. A frame
+    that reads the thread while that turn is still streaming used to render the
+    same message statically *and* in the live slot, so the page carried two
+    identical chef bubbles. The browser frame is recreated here: the thread's
+    message loop runs once inside `resolve`, after `_apply` set
+    `STATUS_STREAMING`, and the app itself then writes the live slot.
+    """
+    from ui import app as app_module
+
+    real_resolve = chat.resolve
+
+    def resolve_then_read_the_thread(state, ask):
+        answer = real_resolve(state, ask)
+        app_module._thread_messages(state)
+        return answer
+
+    monkeypatch.setattr(chat, "resolve", resolve_then_read_the_thread)
+    at, _ = harness(pass_answer())
+    at.chat_input[0].set_value("resep rendang").run()
+
+    html = page_html(at)
+    assert not at.exception
+    assert html.count(CHEF_BUBBLE) == 1
+    assert html.count(ANSWER_LEAD) == 1
+    assert "rq-stream-text" in html
+    assert session_state(at).status == chat.STATUS_IDLE
+
+    # The stored message is drawn once, by the thread, after the stream closed.
+    at.run()
+    html = page_html(at)
+    assert html.count(CHEF_BUBBLE) == 1
+    assert html.count(ANSWER_LEAD) == 1
+    assert "rq-stream-text" not in html
+
+
+def test_a_pass_turn_leaves_one_chef_bubble(harness):
+    """One turn, one chef bubble: the live slot owns the text, the thread skips it."""
+    at, recorder = harness(pass_answer())
+    at.chat_input[0].set_value("resep rendang").run()
+
+    assert not at.exception
+    assert recorder.calls == [("resep rendang", None)]
+    assert page_html(at).count("rq-bubble rq-chef-b") == 1
+
+
+def test_a_gate_refusal_never_places_the_draft_in_the_page(harness):
+    at, _ = harness(Answer("jawaban model yang ditahan", (), "review", None))
+    at.chat_input[0].set_value("cuaca hari ini?").run()
+
+    html = html_lib.unescape(page_html(at))
+    assert "jawaban model yang ditahan" not in html
+    assert chef.STANDARD_REPLY in html
+    assert "rq-caret" not in html
+    assert "rq-dots" not in html
+    assert "rq-skel" not in html

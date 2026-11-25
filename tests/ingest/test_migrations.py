@@ -24,6 +24,10 @@ DOWN_002 = MIGRATIONS / "002_embedding_nullable.down.sql"
 UP_001 = MIGRATIONS / "001_chunks.sql"
 UP_003 = MIGRATIONS / "003_title_trgm.sql"
 DOWN_003 = MIGRATIONS / "003_title_trgm.down.sql"
+UP_004 = MIGRATIONS / "004_qwen_embedding_shadow.sql"
+DOWN_004 = MIGRATIONS / "004_qwen_embedding_shadow.down.sql"
+UP_005 = MIGRATIONS / "005_qwen_embedding_hnsw.sql"
+DOWN_005 = MIGRATIONS / "005_qwen_embedding_hnsw.down.sql"
 
 
 def _sql(path):
@@ -154,4 +158,87 @@ def test_003_down_drops_index_before_extension_in_one_transaction():
     extension = text.index("drop extension if exists pg_trgm;")
     commit = text.index("commit;")
     assert begin < index < extension < commit
+
+
+# --- 004: shadow column `embedding_qwen vector(1024)` (embedding-qwen3) ------
+#
+# Same seam: the SQL on disk is the contract. 004 is additive on purpose
+# (ADR 0005): the 384 column and its HNSW index stay exactly as 001/002 left
+# them, so the backfill can be abandoned and the old retrieval still works. The
+# new column is nullable for the duration of the backfill and gets no default;
+# 005 builds its index only after the writes are done.
+
+
+def test_004_forward_adds_a_nullable_1024_column():
+    assert UP_004.exists(), f"missing {UP_004.name}"
+    text = _code(UP_004)
+    assert "alter table chunks add column embedding_qwen vector(1024);" in text
+    # Nullable while backfill runs, and no default: a default vector would be a
+    # fake embedding that retrieval cannot tell from a real one.
+    assert "not null" not in text
+    assert "default" not in text
+
+
+def test_004_forward_leaves_the_384_column_and_its_index_untouched():
+    # ADR 0005 chose a shadow column over a rename so rollback is a code revert,
+    # not a DDL reversal. Any ALTER/RENAME/DROP here would break that promise.
+    text = _code(UP_004)
+    for forbidden in (
+        "alter column",
+        "rename",
+        "drop column",
+        "drop table",
+        "update chunks",
+        "delete from",
+        "insert into",
+    ):
+        assert forbidden not in text, f"004 must not contain `{forbidden}`"
+
+
+def test_004_forward_builds_no_index():
+    # 005 owns the HNSW index: writing 29.610 vectors should not maintain an
+    # index no query reads yet (spec Solution 2).
+    assert "index" not in _code(UP_004)
+
+
+def test_004_down_drops_only_the_shadow_column():
+    assert DOWN_004.exists(), f"missing {DOWN_004.name}"
+    text = _code(DOWN_004)
+    assert "drop column if exists embedding_qwen;" in text
+    assert text.count("drop column") == 1, "rollback must not drop any other column"
+    for forbidden in ("delete from", "update chunks", "drop table", "alter column"):
+        assert forbidden not in text, f"004 down must not contain `{forbidden}`"
+
+
+def test_004_down_says_the_384_column_survives():
+    # The reader must learn that dropping the shadow vector keeps the old one.
+    assert "384" in _flat(DOWN_004)
+
+
+# --- 005: HNSW index on `embedding_qwen`, built after the backfill -----------
+
+
+def test_005_forward_builds_the_hnsw_index_on_the_new_column():
+    assert UP_005.exists(), f"missing {UP_005.name}"
+    text = _code(UP_005)
+    assert (
+        "create index chunks_embedding_qwen_hnsw_idx on chunks using hnsw "
+        "(embedding_qwen vector_cosine_ops);"
+    ) in text
+
+
+def test_005_forward_keeps_the_old_index_and_leaves_the_column_nullable():
+    text = _code(UP_005)
+    assert "chunks_embedding_hnsw_idx" not in text, "the 384 index is not 005's to touch"
+    assert "not null" not in text, "NOT NULL is 006, after the flip and evaluation"
+    for forbidden in ("alter table", "update chunks", "delete from"):
+        assert forbidden not in text, f"005 must not contain `{forbidden}`"
+
+
+def test_005_down_drops_only_the_new_index():
+    assert DOWN_005.exists(), f"missing {DOWN_005.name}"
+    text = _code(DOWN_005)
+    assert "drop index if exists chunks_embedding_qwen_hnsw_idx;" in text
+    assert text.count("drop index") == 1, "rollback must not drop any other index"
+    assert "chunks_embedding_hnsw_idx" not in text
 

@@ -189,3 +189,35 @@ def test_composer_stacks_at_420px():
     assert "flex-direction:column" in mobile
     assert "align-items:stretch" in mobile
     assert f"{CHAT_INPUT_SUBMIT}{{width:100%;justify-content:center;}}" in mobile
+
+
+def test_progress_uses_three_six_pixel_dots_and_no_skeleton():
+    body = _rule(".rq-dots span")
+
+    assert "width:6px" in body
+    assert "height:6px" in body
+    assert "background:var(--rq-accent)" in body
+    assert ".rq-skel" not in styles.CSS
+    assert ".rq-loading" not in styles.CSS
+
+
+def test_caret_is_two_pixels_wide_and_one_em_tall_in_accent():
+    body = _rule(".rq-caret")
+
+    assert "width:2px" in body
+    assert "height:1em" in body
+    assert "background:var(--rq-accent)" in body
+    assert "vertical-align:-.14em" in body
+
+
+def test_reduced_motion_freezes_dots_and_caret():
+    reduced = styles.CSS.split("@media (prefers-reduced-motion:reduce)", 1)[1]
+
+    assert ".rq-dots span,.rq-caret" in reduced
+    assert "animation:none" in reduced
+    assert "opacity:1" in reduced
+
+
+def test_stream_text_keeps_model_newlines_and_stays_screen_reader_silent():
+    assert "white-space:pre-wrap" in _rule(".rq-stream-text")
+    assert "clip:rect(0 0 0 0)" in _rule(".rq-sr-only")

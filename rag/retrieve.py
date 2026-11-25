@@ -176,10 +176,10 @@ SELECT recipe_id, category, title, chunk_type, content, source_url, loves,
        {vector} * (1 - distance) + {lexical} * lexical_score AS score
 FROM (
     SELECT recipe_id, category, title, chunk_type, content, source_url, loves,
-           embedding <=> %s::vector AS distance,
+           embedding_qwen <=> %s::vector AS distance,
            similarity(title, %s::text) AS lexical_score
     FROM chunks
-    WHERE embedding IS NOT NULL
+    WHERE embedding_qwen IS NOT NULL
 {id_filter}) AS candidates
 ORDER BY score DESC, distance ASC, recipe_id ASC, chunk_type ASC
 LIMIT %s
@@ -189,9 +189,9 @@ LIMIT %s
 def _candidate_sql() -> str:
     """Ids from the two existing indexes, plus the cut that bounds the rest.
 
-    The nearest-vector branch has no `embedding IS NOT NULL` filter on purpose:
-    the HNSW index cannot hold NULLs, and a filter on an index scan makes
-    pgvector stop at `hnsw.ef_search` rows instead of filling the LIMIT.
+    The nearest-vector branch has no `embedding_qwen IS NOT NULL` filter on
+    purpose: the HNSW index cannot hold NULLs, and a filter on an index scan
+    makes pgvector stop at `hnsw.ef_search` rows instead of filling the LIMIT.
 
     The trigram branch sorts by `similarity(title, …)` before its LIMIT: the `%`
     predicate alone is a similarity floor, not a row cap, so without the ORDER BY
@@ -211,7 +211,7 @@ def _candidate_sql() -> str:
     """
     return f"""
 WITH nearest AS (
-    SELECT id, embedding <=> %s::vector AS distance
+    SELECT id, embedding_qwen <=> %s::vector AS distance
     FROM chunks
     ORDER BY distance
     LIMIT {VECTOR_CANDIDATES}
@@ -285,8 +285,8 @@ SELECT EXISTS (
     SELECT 1
     FROM chunks
     WHERE id <> ALL(%s::bigint[])
-      AND embedding IS NOT NULL
-      AND embedding <=> %s::vector <= %s
+      AND embedding_qwen IS NOT NULL
+      AND embedding_qwen <=> %s::vector <= %s
 )
 """
 
@@ -500,10 +500,11 @@ def _warmup_enabled(modules: Any = None) -> bool:
 
 
 def _get_model() -> Any:
-    """Load the embedding model once per process, then hand out the same one.
+    """Resolve the embedding client settings once per process, then reuse them.
 
-    The lock makes that true when the warm-up thread is still loading while the
-    first request arrives; without it both would pay the load and hold two copies.
+    The lock makes that true when the warm-up thread is still reading the
+    environment while the first request arrives; without it both would resolve
+    the same configuration twice.
 
     `embed.load_model()` must not call back into `_get_model()`: `_model_lock` is
     a plain `Lock`, not a reentrant one, so a callback from inside the load would
@@ -518,7 +519,11 @@ def _get_model() -> Any:
 
 
 def warm_up() -> None:
-    """Pay the one-time `SentenceTransformer` load before the first question."""
+    """Resolve the Kenari embedding settings before the first question.
+
+    No weights are downloaded: `embed.load_model()` returns the API client
+    configuration, so warm-up is cheap and cannot block on a local model.
+    """
     _get_model()
 
 
@@ -818,8 +823,9 @@ def _row(values: Any, columns: tuple[str, ...]) -> dict[str, Any]:
     return dict(zip(columns, values))
 
 
-# Opt-in startup warm-up: the 17 s `SentenceTransformer` load moves to a daemon
-# thread before the first question. Import stays cheap and silent unless the
-# operator sets the flag, so tests and `python -m rag.embed` never load here.
+# Opt-in startup warm-up: resolve the Kenari embedding settings on a daemon
+# thread before the first question. No local weights are loaded. Import stays
+# cheap and silent unless the operator sets the flag, so tests and
+# `python -m rag.embed` never warm here.
 if _warmup_enabled():
     threading.Thread(target=warm_up, name="embedding-warmup", daemon=True).start()

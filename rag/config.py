@@ -5,11 +5,15 @@ or embeds a key. `parse_env` is a tiny `.env` reader rather than a new
 dependency, and it strips the inline comment those lines carry
 (`https://opencode.ai/zen/go/v1 # gateway`, spec A8 prasyarat).
 
-One gateway serves both roles (ADR 0004): `chef_config()` returns the
+One gateway serves both chat roles (ADR 0004): `chef_config()` returns the
 chat-completions model the chef writes with, `guardrail_config()` returns the
 `decision` model System One gates with. They share `OPENCODE_API_KEY`,
 `OPENCODE_BASE_URL`, and `OPENCODE_SESSION`, and differ only in the model env
 var, so a missing OpenCode key cannot silently fall back to another provider.
+
+Embeddings are separate again (ADR 0005): `embedding_config()` reads the Kenari
+`/embeddings` endpoint with its own `KENARI_API_KEY`, so embedding traffic does
+not borrow the OpenCode gateway or its credentials.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1"
 DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash"
 DEFAULT_GUARDRAIL_MODEL = "jev-1.14"
 DEFAULT_OPENCODE_SESSION = "project-nlp-rag-session"
+DEFAULT_KENARI_EMBEDDING_MODEL = "qwen3-embedding-0.6b"
 USER_AGENT = "project-nlp-rag/1.0"
 SESSION_HEADER = "x-opencode-session"
 
@@ -139,6 +144,56 @@ def guardrail_config(
         env_file=env_file,
         model_var="OPENCODE_GUARDRAIL_MODEL",
         default_model=DEFAULT_GUARDRAIL_MODEL,
+    )
+
+
+@dataclass(frozen=True)
+class KenariEmbeddingConfig:
+    """One Kenari `/embeddings` endpoint: base URL, key, and model name.
+
+    The key never appears in `repr`. The model is a fixed-width embedding model;
+    the API ignores `dimensions`, so the client never asks for another width and
+    the schema's `vector(1024)` stays the only shape it can receive.
+    """
+
+    base_url: str
+    api_key: str = field(repr=False)
+    model: str = DEFAULT_KENARI_EMBEDDING_MODEL
+
+    def endpoint(self, path: str) -> str:
+        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+
+
+def embedding_config(
+    *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
+) -> KenariEmbeddingConfig:
+    """Read the Kenari embedding endpoint and model (ADR 0005).
+
+    Errors name the missing variable only: the base URL may already carry a key
+    in a query string, so no error message echoes a value from the environment.
+    """
+    values = load_env(env=env, env_file=env_file)
+    api_key = values.get("KENARI_API_KEY", "").strip()
+    if not api_key:
+        raise ConfigError(
+            "KENARI_API_KEY tidak ditemukan. Isi variabel environment atau baris "
+            "KENARI_API_KEY di .env repo (berkas itu tidak masuk git). Kunci "
+            "tersebut dipakai embedding Qwen3."
+        )
+    base_url = values.get("KENARI_BASE_URL", "").strip()
+    if not base_url:
+        raise ConfigError(
+            "KENARI_BASE_URL tidak ditemukan. Isi variabel environment atau baris "
+            "KENARI_BASE_URL di .env repo (berkas itu tidak masuk git)."
+        )
+    model = (
+        values.get("KENARI_EMBEDDING_MODEL", "").strip()
+        or DEFAULT_KENARI_EMBEDDING_MODEL
+    )
+    return KenariEmbeddingConfig(
+        base_url=base_url.rstrip("/"),
+        api_key=api_key,
+        model=model,
     )
 
 

@@ -4,13 +4,16 @@ Streamlit re-runs the whole page on every widget interaction, so the expensive
 call (`rag.answer.answer`) must be reached exactly once per turn. The state is a
 small explicit machine:
 
-    idle --begin()--> loading --resolve()--> idle | error
-    error --retry()--> loading
+    idle --begin()--> progress --resolve(PASS)--> streaming --finish_stream()--> idle
+                          |--REVIEW / BLOCK / EMPTY--> idle
+                          |--ERROR------------------> error --retry()--> progress
 
-`resolve()` is a no-op unless status is `loading`, which makes a stray re-run
-cost nothing. `begin()` never calls the model: the app renders the skeleton
-first, then resolves, so the loading state is a visible state and not an
-illusion.
+`resolve()` is a no-op unless status is `progress`, which makes a stray re-run
+cost nothing. `begin()` never calls the model: the app renders the progress
+bubble first, then resolves, so the waiting state is visible and not an
+illusion. A PASS answer becomes `streaming` only after the output gate approved
+it; the app then writes that stored text into the one live bubble. The text is
+never raw gateway output, so REVIEW/BLOCK cannot leak a draft.
 """
 
 from __future__ import annotations
@@ -33,7 +36,11 @@ from rag.answer import (
 )
 
 STATUS_IDLE = "idle"
-STATUS_LOADING = "loading"
+# Design `streaming-jawaban-asisten-resep.md:88`: the waiting state is called
+# `progress`; the old name stays an alias so existing callers keep reading it.
+STATUS_PROGRESS = "progress"
+STATUS_LOADING = STATUS_PROGRESS
+STATUS_STREAMING = "streaming"
 STATUS_ERROR = "error"
 
 ROLE_USER = "user"
@@ -110,6 +117,12 @@ class ChatState:
     recent_recipes: list[dict[str, str]] = field(default_factory=list)
     status: str = STATUS_IDLE
     request: Request | None = None
+    # The message the app is writing into the live bubble, and the turn it
+    # belongs to. `stream_index` is None unless status is `streaming`; the text
+    # in that message has already passed the output gate. `turn_id` lets the
+    # browser lock the autoscroll decision once per turn instead of per segment.
+    stream_index: int | None = None
+    turn_id: int = 0
     # A18: classification of the turn on screen, kept after the answer lands so a
     # discovery turn hides the context bar in the idle/empty/guardrail/error
     # states too, not only while loading. A clarification turn (the pick chip)
@@ -138,6 +151,10 @@ def begin(state: ChatState, prompt: str) -> bool:
     text = (prompt or "").strip()
     if not text:
         return False
+    # A new turn supersedes an animation still on screen; its text already
+    # passed the gate and stays in the thread, so finishing is lossless.
+    if state.status == STATUS_STREAMING:
+        finish_stream(state)
     # A19 (reviewer finding 4): a stale error notice keeps a "Coba lagi" button
     # that would re-arm the *newest* request, not the one it sits under. Drop
     # every old notice before the new user bubble lands; only the latest error
@@ -156,7 +173,9 @@ def begin(state: ChatState, prompt: str) -> bool:
     state.turn_clarify = clarify
     state.turn_discovery = discovery or clarify
     state.request = Request(text, _resolve_recipe_id(state, text, discovery, clarify))
-    state.status = STATUS_LOADING
+    state.status = STATUS_PROGRESS
+    state.stream_index = None
+    state.turn_id += 1
     return True
 
 
@@ -219,7 +238,7 @@ def _resolve_recipe_id(
 
 def resolve(state: ChatState, ask: Ask) -> Answer | None:
     """Run the queued turn once and fold the answer into the thread."""
-    if state.status != STATUS_LOADING or state.request is None:
+    if state.status != STATUS_PROGRESS or state.request is None:
         return None
     request = state.request
     answer = ask(request.prompt, request.last_recipe_id)
@@ -227,12 +246,30 @@ def resolve(state: ChatState, ask: Ask) -> Answer | None:
     return answer
 
 
+def stream_message(state: ChatState) -> Message | None:
+    """The approved message the app should write into the live bubble, if any."""
+    if state.status != STATUS_STREAMING or state.stream_index is None:
+        return None
+    if not 0 <= state.stream_index < len(state.messages):
+        return None
+    return state.messages[state.stream_index]
+
+
+def finish_stream(state: ChatState) -> None:
+    """Close the live bubble: the whole approved text is already in the message."""
+    state.stream_index = None
+    if state.status == STATUS_STREAMING:
+        state.status = STATUS_IDLE
+
+
 def retry(state: ChatState) -> bool:
     """Re-arm the failed request, dropping the error notice, not the user turn."""
     if state.status != STATUS_ERROR or state.request is None:
         return False
     state.messages = [message for message in state.messages if message.kind != KIND_ERROR]
-    state.status = STATUS_LOADING
+    state.status = STATUS_PROGRESS
+    state.stream_index = None
+    state.turn_id += 1
     return True
 
 
@@ -332,6 +369,7 @@ def reset(state: ChatState) -> None:
     state.messages = []
     state.status = STATUS_IDLE
     state.request = None
+    state.stream_index = None
     state.turn_discovery = False
     state.turn_clarify = False
     _forget_pointer(state)
@@ -418,7 +456,17 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
                 )
             )
             _store_answer(state, request, answer, title)
+        # The output gate approved this text. Hold it in the message and let the
+        # app write that stored text into the live bubble; `Answer.answer` has
+        # already been through the guardrail, so no draft can reach the DOM.
+        state.status = STATUS_STREAMING
+        state.stream_index = len(state.messages) - 1
+        state.request = None
+        return
+    # REVIEW/BLOCK and EMPTY are terminal panels, not writing: their copy is
+    # already in the message and no segment is ever cut from `answer.answer`.
     state.status = STATUS_IDLE
+    state.stream_index = None
     state.request = None
 
 
