@@ -8,8 +8,10 @@ Order (spec A9, A10, A12, A15, persona spec):
    attribution step;
 2. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
    chef LLM call is made;
-3. retrieval, or the last recipe by id for a follow-up (only when
-   `should_use_context` says so), without query rewriting; a discovery question
+3. retrieval, or the recipe by id for a follow-up (only when
+   `should_use_context` says so, or when the UI sent an explicit id for a
+   remembered dish and the question neither asks for ideas nor names a new
+   recipe or a source), without query rewriting; a discovery question
    (A18) always takes normal retrieval and leaves `Answer.recipe_id` empty so
    the UI never stores a context the answer did not settle on;
 4. context plus citations, one chef chat call;
@@ -75,8 +77,12 @@ _CLARIFY_ALLOWED = frozenset(
 )
 
 
-def _words(question: str) -> list[str]:
-    """Lowercase, punctuation to spaces, then split. No regex."""
+def words(question: str) -> list[str]:
+    """Lowercase, punctuation to spaces, then split. No regex.
+
+    Public because the UI uses the same tokenizer for its context rules instead
+    of keeping a copy.
+    """
     spaced = "".join(
         char if char.isalnum() else " " for char in (question or "").lower()
     )
@@ -92,12 +98,12 @@ def needs_clarification(question: str) -> bool:
     is a normal retrieval question. Matching is deterministic tokens, not a
     regex and not a dish list.
     """
-    words = _words(question)
-    if not any(word in _CLARIFY_TRIGGERS for word in words):
+    tokens = words(question)
+    if not any(token in _CLARIFY_TRIGGERS for token in tokens):
         return False
-    if not any(word in _CLARIFY_PICK for word in words):
+    if not any(token in _CLARIFY_PICK for token in tokens):
         return False
-    return all(word in _CLARIFY_ALLOWED for word in words)
+    return all(token in _CLARIFY_ALLOWED for token in tokens)
 
 
 # A12: follow-up detection without an LLM, regex, or a dish list. Continuation
@@ -123,6 +129,77 @@ _NEW_RECIPE_MARKERS = (
     "gimana bikin",
     "bagaimana membuat",
 )
+
+# A source/link question points at the recipe already on the table, even when
+# the sentence also says "resep" ("mau liat resep aslinya"), so these paired
+# phrases are checked before `_NEW_RECIPE_MARKERS`. An inflected form alone
+# ("sumbernya") is not enough: "sumbernya resep ayam goreng dong" names a new
+# dish, so it must stay a new-recipe request.
+_SOURCE_REF_PAIRS = (
+    "resep aslinya",
+    "resep postingannya",
+)
+
+# Inflected forms checked after the new-recipe check: a bare `-nya` marker such
+# as "linknya" points at the recipe on the table when no new recipe is named.
+_SOURCE_REF_MARKERS = (
+    "aslinya",
+    "postingannya",
+    "sumbernya",
+    "tautannya",
+    "linknya",
+)
+
+_SOURCE_REF_BARE_MARKERS = (
+    "tautan",
+    "link",
+    "sumber",
+    "source",
+    "postingan",
+)
+
+# Request words that may surround a bare source marker: "kasih link dong" still
+# asks for the source. The bare form counts only when *every* token of the
+# question is in this set, so a sentence that names another dish ("kasih link
+# ayam goreng") never reuses `last_recipe_id` through a bare `link`. Tokens come
+# from `words()`, so punctuation separates: "(link)" qualifies, "link-nya" does
+# not (its `nya` is continuation vocabulary, not a request word).
+_SOURCE_ONLY = frozenset(_SOURCE_REF_BARE_MARKERS) | frozenset(
+    {
+        "kasih",
+        "minta",
+        "beri",
+        "kirim",
+        "tampilkan",
+        "tolong",
+        "boleh",
+        "dong",
+        "ya",
+        "sih",
+        "deh",
+        "mana",
+        "yang",
+    }
+)
+
+
+def _mentions_source(text: str) -> bool:
+    """Whether the question carries any source/link vocabulary.
+
+    `answer()` uses it to refuse an id sent by the UI: a source question either
+    points at the recipe on the table (settled by `should_use_context`) or names
+    another dish ("kasih link ayam goreng"), and the latter must not ride on the
+    hint. Lowercase substring, like the rest of this module.
+    """
+    lowered = (text or "").lower()
+    return any(
+        marker in lowered
+        for marker in (
+            *_SOURCE_REF_PAIRS,
+            *_SOURCE_REF_MARKERS,
+            *_SOURCE_REF_BARE_MARKERS,
+        )
+    )
 
 # A18: a discovery question asks for ideas, not one named dish, so the UI renders
 # a prose card and clears the context bar. `apa yang cepat` is covered by
@@ -157,21 +234,53 @@ def is_discovery(question: str) -> bool:
     return any(marker in text for marker in _DISCOVERY_MARKERS)
 
 
+def is_source_reference(question: str) -> bool:
+    """Whether the question asks for the source/link of the recipe on the table.
+
+    One predicate for `should_use_context` and the UI, so neither keeps its own
+    marker table. A paired source phrase ("resep aslinya", "resep
+    postingannya") points at the recipe already being discussed and wins even
+    though the sentence says "resep". An inflected marker alone ("sumbernya")
+    does not: when a new-recipe marker is present without such a pair,
+    "sumbernya resep ayam goreng dong" is a request for the named new dish. A
+    bare form ("tautan", "link") counts only when no new-recipe marker is
+    present, so "kasih tautan" is a follow-up but "kasih link resep ayam
+    goreng" is not. The bare form is tokenised with the public `words()`, the
+    same rule the UI uses, so punctuation is a separator: "(link)" is the bare
+    form, while "link-nya" is two tokens and its `nya` is continuation
+    vocabulary (handled by `should_use_context`), not a request word.
+    """
+    text = (question or "").lower()
+    if any(pair in text for pair in _SOURCE_REF_PAIRS):
+        return True
+    if any(marker in text for marker in _NEW_RECIPE_MARKERS):
+        return False
+    if any(marker in text for marker in _SOURCE_REF_MARKERS):
+        return True
+    tokens = set(words(text))
+    return bool(tokens) and tokens <= _SOURCE_ONLY
+
+
 def should_use_context(question: str) -> bool:
     """Whether `last_recipe_id` may be reused for this question (A12, A18).
 
-    True only when a continuation marker is present and no new-recipe marker
-    is. Matching is lowercase substring on purpose: deterministic and cheap.
-    A discovery question is always False: it asks for new ideas, so the recipe
-    on the table must not answer it, even when a continuation marker slips in
-    ("masak yang praktis, bahannya apa?").
+    Order matters. A discovery question is always False: it asks for new ideas,
+    so the recipe on the table must not answer it, even when a continuation
+    marker slips in ("masak yang praktis, bahannya apa?"). A source reference
+    (`is_source_reference`) is True before the new-recipe check: it points at
+    the recipe already on the table, and the word "resep" in that sentence is
+    not a request for a new one. A new-recipe marker is then False. Otherwise a
+    continuation marker is True. Matching is lowercase substring on purpose:
+    deterministic and cheap.
     The acknowledged gap (A12 OPEN) is a different dish named without "resep",
     e.g. "bahan rendang" while the session context is tahu tumis toge.
     """
     text = (question or "").lower()
-    if any(marker in text for marker in _NEW_RECIPE_MARKERS):
-        return False
     if is_discovery(text):
+        return False
+    if is_source_reference(text):
+        return True
+    if any(marker in text for marker in _NEW_RECIPE_MARKERS):
         return False
     return any(marker in text for marker in _CONTEXT_MARKERS)
 
@@ -254,9 +363,23 @@ def answer(
             Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
         )
 
-
-    use_context = last_recipe_id is not None and should_use_context(text)
     discovery = is_discovery(text)
+    # The UI resolves a remembered dish from the session memory ("bandeng
+    # pindang" after a bandeng turn) and passes its id explicitly. Honour that
+    # id instead of asking a marker table again: no marker in such a question,
+    # so `should_use_context` alone would drop it and the answer would come back
+    # empty. It is a hint, not a force, so three questions still win over it:
+    # a discovery turn (A18), a new recipe (`_NEW_RECIPE_MARKERS`), and a source
+    # question (`_mentions_source`), which `should_use_context` settles below.
+    explicit_memory_hint = (
+        last_recipe_id is not None
+        and not discovery
+        and not any(marker in text.lower() for marker in _NEW_RECIPE_MARKERS)
+        and not _mentions_source(text)
+    )
+    use_context = explicit_memory_hint or (
+        last_recipe_id is not None and should_use_context(text)
+    )
 
     try:
         recipes = retrieve_fn(

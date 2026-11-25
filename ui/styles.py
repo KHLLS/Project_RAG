@@ -82,7 +82,7 @@ min-height:44px;padding:0 var(--rq-s3);justify-content:flex-start;width:100%;}}
 .rq-sub{{margin:4px 0 0;color:var(--rq-muted);font-size:16px;line-height:1.6;max-width:62ch;}}
 
 /* Thread */
-.st-key-thread,div.st-key-thread{{height:calc(100vh - 360px)!important;min-height:300px;
+.st-key-thread,div.st-key-thread{{height:calc(100vh - 322px)!important;min-height:300px;
 flex:0 0 auto!important;overflow-y:auto;}}
 .st-key-thread{{display:flex;flex-direction:column;gap:var(--rq-s6);
 padding:var(--rq-s4) 0 var(--rq-s6);}}
@@ -175,9 +175,9 @@ width:auto;}}
 [data-testid="stChatInput"]{{background:transparent;border:0;box-shadow:none;padding:0;}}
 [data-testid="stChatInput"] > div{{background:transparent;border:0;box-shadow:none;
 padding:0;}}
-[data-testid="stChatInput"] > div > div{{background:var(--rq-ground);border:0;
-border-radius:var(--rq-r);min-height:48px;padding:0 var(--rq-s3) 0 0;gap:var(--rq-s3);}}
-[data-testid="stChatInput"] textarea{{background:transparent;color:var(--rq-ink);
+[data-testid="stChatInput"] > div > div{{background:transparent;border:0;border-radius:0;
+box-shadow:none;min-height:48px;padding:0;gap:var(--rq-s3);}}
+[data-testid="stChatInput"] textarea{{background:var(--rq-ground);color:var(--rq-ink);
 border:0;border-radius:var(--rq-r);font-size:16px;min-height:48px;max-height:48px;
 white-space:pre;overflow:hidden;
 padding:var(--rq-s3) var(--rq-s4);}}
@@ -192,11 +192,15 @@ font-weight:700;color:var(--rq-surface);}}
 
 /* Focus and targets */
 :focus-visible{{outline:3px solid var(--rq-accent)!important;outline-offset:2px!important;}}
-[data-testid="stChatInput"] > div > div:has(textarea:focus-visible){{
-outline:3px solid var(--rq-accent);outline-offset:2px;}}
-[data-testid="stChatInput"] textarea:focus-visible{{outline:none!important;
-box-shadow:none!important;}}
+[data-testid="stChatInput"] textarea:focus-visible,
+[data-testid="stChatInputSubmitButton"]:focus-visible{{
+outline:3px solid var(--rq-accent)!important;outline-offset:2px!important;}}
 .stApp button{{box-shadow:none;}}
+
+@media (max-width:420px){{
+  [data-testid="stChatInput"] > div > div{{flex-direction:column;align-items:stretch;}}
+  [data-testid="stChatInputSubmitButton"]{{width:100%;justify-content:center;}}
+}}
 
 @media (max-width:820px){{
   .stMainBlockContainer,.block-container{{padding:60px var(--rq-s4) var(--rq-s4);}}

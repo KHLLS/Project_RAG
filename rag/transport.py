@@ -1,8 +1,11 @@
 """HTTP POST seam shared by the chef client and the System One guardrail.
 
 Only the stdlib is used: the repo does not need another HTTP dependency for two
-JSON calls. Errors carry a short, user-readable message and never include the
-request headers, so the bearer token cannot leak into a log line.
+JSON calls. `extra_headers` carries what a gateway requires beyond the bearer
+token (OpenCode Go needs `User-Agent` and `x-opencode-session`). Errors carry a
+short, user-readable message built from the status code only and never include
+the request headers, so neither the bearer token nor a session id can leak into
+a log line.
 """
 
 from __future__ import annotations
@@ -25,15 +28,19 @@ def post_json(
     *,
     api_key: str,
     timeout: int = DEFAULT_TIMEOUT,
+    extra_headers: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
+        headers=headers,
         method="POST",
     )
     try:

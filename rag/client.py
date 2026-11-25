@@ -1,13 +1,24 @@
-"""Kenari chat client for the chef (spec A7, OPEN-1).
+"""OpenCode Go chat client for the chef (ADR 0003).
 
-One function is the seam: `chat(messages)` returns the assistant text. The
-default model is `deepseek-v4-1-flash`, chosen by the owner on 24 Nov ("pake
-deepseek gausah laguna") after a probe answered a Chef Rumahan prompt with two
-recipe contexts inside the 600-token budget (`finish_reason: stop`, 309 chars).
-The route `kenari-free` rotates models and can answer with `content: null`, so
-it is not the default. The `KENARI_CHEF_MODEL` override stays the single escape
-hatch (spec A7, OPEN-1). Credentials come from `.env` through
-`rag.config.kenari_config`, which strips the inline comment on the base URL.
+One function is the seam: `chat(messages)` returns the assistant text. The chef
+model is `deepseek-v4.1-flash` on `https://opencode.ai/zen/go/v1`, reached with
+the owner's OpenCode Go key (`OPENCODE_API_KEY`). `jev-1.14` on that host is a
+`decision` model, so it cannot serve this endpoint; the System One guardrail
+calls the same gateway through `/systemone` (ADR 0004).
+
+This model spends `max_tokens` on a reasoning pass before writing any answer:
+the 25 Nov 2026 Kenari probe of `resep rendang` used all 600 tokens on reasoning
+(`finish_reason: length`, empty text) and a successful run spent 3.372
+completion tokens, so the budget stays 4096. `reasoning_effort` defaults to
+`"none"`: with the default effort the same prompt wrote ~2.200 characters of
+reasoning before any text (first text at 13-20 s), while `"none"` produced no
+reasoning, first text at 4,5 s, and a 6,3 s total. The OpenCode Go probe of the
+same prompt only recorded answer text of 679-858 characters; the completion-token
+figure is Kenari's, not Go's. The gateway rejects a request without a plausible
+`User-Agent` (403) and without `x-opencode-session` (400), which `chat` always
+sends. Credentials come from `.env` through `rag.config.chef_config`, which
+strips the inline comment on the base URL. Neither the key nor the session id is
+logged or put in an error message.
 """
 
 from __future__ import annotations
@@ -16,14 +27,18 @@ import logging
 from typing import Any, Callable
 
 from . import config as config_module
+from .config import SESSION_HEADER, USER_AGENT
 from .transport import KenariError, post_json
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = config_module.DEFAULT_CHEF_MODEL
 CHAT_PATH = "chat/completions"
 
 Transport = Callable[..., dict[str, Any]]
+
+# The lead's five probes of `answer("resep rendang")` took 3.9-30.7 s end to end,
+# so one gateway attempt gets 120 s instead of the transport's 60 s default.
+CHAT_TIMEOUT = 120
 
 # One user-facing message for both unusable-response paths, in the persona's
 # professional register.
@@ -38,30 +53,46 @@ def chat(
     messages: list[dict[str, str]],
     *,
     model: str | None = None,
-    config: config_module.KenariConfig | None = None,
+    config: config_module.OpenCodeConfig | None = None,
     temperature: float = 0.3,
-    max_tokens: int = 600,
+    max_tokens: int = 4096,
+    reasoning_effort: str = "none",
     transport: Transport | None = None,
 ) -> str:
-    """Send `messages` to Kenari and return the assistant answer as text.
+    """Send `messages` to the chef gateway and return the assistant answer.
 
     Raises `KenariError` when the gateway cannot be reached and `ChatError` when
-    the response has no assistant text. Neither message contains the API key.
+    the response has no assistant text or was cut at `max_tokens`
+    (`finish_reason: "length"`). Neither message contains the API key.
     """
-    cfg = config or config_module.kenari_config()
+    cfg = config or config_module.chef_config()
     payload = {
-        "model": model or cfg.chef_model,
+        "model": model or cfg.model,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "reasoning_effort": reasoning_effort,
     }
     post = transport or post_json
-    data = post(cfg.endpoint(CHAT_PATH), payload, api_key=cfg.api_key)
+    data = post(
+        cfg.endpoint(CHAT_PATH),
+        payload,
+        api_key=cfg.api_key,
+        timeout=CHAT_TIMEOUT,
+        extra_headers={"User-Agent": USER_AGENT, SESSION_HEADER: cfg.session},
+    )
 
     try:
-        content = data["choices"][0]["message"]["content"]
+        choice = data["choices"][0]
+        content = choice["message"]["content"]
     except (KeyError, IndexError, TypeError):
         raise ChatError(_NO_ANSWER) from None
+    # A run that spends the budget on reasoning and stops at `length` may still
+    # carry a clipped paragraph; that is a broken answer, not a short one. An
+    # older stub without the field keeps the old behaviour.
+    finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+    if finish_reason == "length":
+        raise ChatError(_NO_ANSWER)
     text = (content or "").strip()
     if not text:
         raise ChatError(_NO_ANSWER)
@@ -69,7 +100,7 @@ def chat(
     usage = data.get("usage")
     usage = usage if isinstance(usage, dict) else {}
     logger.info(
-        "kenari chat model=%s input_tokens=%s output_tokens=%s",
+        "opencode chef model=%s input_tokens=%s output_tokens=%s",
         payload["model"],
         usage.get("input_tokens"),
         usage.get("output_tokens"),

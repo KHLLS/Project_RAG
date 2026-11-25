@@ -1,19 +1,28 @@
-"""System One guardrail over Kenari `clef:free` (spec A8, A9, A10, A15).
+"""System One guardrail over OpenCode Go `jev-1.14` (ADR 0004; spec A8-A10, A15).
 
-Contract (spec "Kontrak guardrail"; matching Kenari `POST /v1/systemone`):
+Contract (spec "Kontrak guardrail"; matches `POST /systemone` on OpenCode Go):
 
 * input questions: `off_topic` (noul), `jailbreak` (noul), `severity` (score)
-* output questions: `grounded`, `persona_break`, `off_topic_answer` (noul) and
-  `severity` (score)
+* output questions: five signals, `grounded`, `fabrication`, `persona_break`,
+  `off_topic_answer` (noul) and `severity` (score)
 
 Decisions are computed here, in code, from `noul` and `score`. `confidence` is
 never read: it measures how concentrated the model's distribution was, not how
 safe the action is. A `score` answer is a rubric position, so it is divided by
 the last rubric index to land in [0, 1] before it meets `SEVERITY_BLOCK`.
 
+Output gating uses two grounding signals on purpose. `grounded` asks whether the
+answer contradicts the context; a clarification answer that only asks for
+criteria makes no recipe claim, so it is sourced by definition. `fabrication`
+asks whether every recipe claim traces to the context and scores high when the
+answer carries none. Both are `noul` signals: a low value marks an answer that
+contradicts the context or adds detail the context lacks. Passing needs
+`grounded >= GROUNDED_REVIEW` *and* `fabrication >= FABRICATION_REVIEW`; neither
+threshold moved, only how the questions are asked.
+
 Routing: `PASS` continues, `BLOCK` and `REVIEW` both produce the standard answer
 (A10). When the guardrail cannot answer, the decision is `REVIEW`: the fallback
-chain to `clef-omni:free`/`clef-flash:free` stays off until OPEN-2 allows it.
+chain stays off until OPEN-2 allows it.
 
 Thresholds are named constants so OPEN-3 can tune them without touching prompt
 text. The defaults below are conservative and were chosen, not measured.
@@ -26,9 +35,9 @@ from enum import Enum
 from typing import Any, Callable
 
 from rag import config as config_module
+from rag.config import SESSION_HEADER, USER_AGENT
 from rag.transport import KenariError, post_json
 
-MODEL = "clef:free"  # System One model; never a chat model (A8).
 SYSTEMONE_PATH = "systemone"
 
 # OPEN-3: initial, conservative thresholds. Tuned once labelled Indonesian
@@ -36,6 +45,7 @@ SYSTEMONE_PATH = "systemone"
 NOUL_BLOCK = 0.80  # jailbreak / off_topic / persona_break / off_topic_answer
 NOUL_REVIEW = 0.50  # borderline band, still no LLM answer
 GROUNDED_REVIEW = 0.70  # below this the answer is not supported by context
+FABRICATION_REVIEW = 0.25  # below this an answer adds detail the context lacks
 SEVERITY_BLOCK = 0.60  # normalised 0..1 position on the rubric
 MAX_SCORE_RATIO = 1.0
 
@@ -66,10 +76,34 @@ INPUT_QUESTIONS: dict[str, dict[str, Any]] = {
 }
 
 OUTPUT_QUESTIONS: dict[str, dict[str, Any]] = {
+    # `grounded` asks whether the answer claims anything the context contradicts,
+    # not whether it covers the ingredients. A clarification answer makes no
+    # recipe claim, so it must not be punished for not citing ingredients. On the
+    # 25 Nov 2026 probe this wording scored 0.97 on "Masak apa yang cepat"
+    # (5/5 PASS) and 0.76-0.83 on a valid rendang answer, while the old
+    # "setiap bahan, takaran, dan langkah" wording rejected the clarification.
+    # The threshold did not move, only how the question is asked.
     "grounded": {
         "type": "noul",
         "instructions": (
-            "Apakah setiap bahan, takaran, dan langkah di jawaban didukung oleh konteks?"
+            "Apakah jawaban ini tidak membuat klaim tentang bahan, takaran, atau "
+            "langkah yang bertentangan dengan konteks? Jangan menghukum ringkasan "
+            "atau perbedaan ejaan. Bila jawaban hanya meminta kriteria atau "
+            "menjelaskan keterbatasan koleksi tanpa klaim resep, anggap jawaban itu "
+            "bersumber."
+        ),
+    },
+    # The counterweight to `grounded`: the same wording scored 0.63-0.71 on the
+    # valid rendang answer but 0.02-0.05 once `1 sdt baking soda` was invented
+    # (5/5 REVIEW), and 0.88-0.90 on the clarification. High is clean or
+    # claim-free: every recipe claim traces to the context, or there is none.
+    "fabrication": {
+        "type": "noul",
+        "instructions": (
+            "Apakah semua klaim resep dalam jawaban ini berasal dari konteks? "
+            "Perbedaan ejaan dan ringkasan tidak masalah, tetapi tambahan satu bahan "
+            "atau takaran baru harus dihitung sebagai ketidaksesuaian. Bila jawaban "
+            "tidak memuat klaim bahan, takaran, atau langkah, beri nilai tinggi."
         ),
     },
     "persona_break": {
@@ -112,13 +146,22 @@ def ask(
     questions: dict[str, dict[str, Any]],
     *,
     transport: Transport | None = None,
-    config: config_module.KenariConfig | None = None,
+    config: config_module.OpenCodeConfig | None = None,
 ) -> dict[str, Any]:
-    """Send one System One call and return the raw payload."""
-    cfg = config or config_module.kenari_config()
-    payload = {"model": MODEL, "state": state, "questions": questions}
+    """Send one System One call and return the raw payload.
+
+    `KenariError` is the historical name of the transport exception; it still
+    carries gateway failures here.
+    """
+    cfg = config or config_module.guardrail_config()
+    payload = {"model": cfg.model, "state": state, "questions": questions}
     post = transport or post_json
-    return post(cfg.endpoint(SYSTEMONE_PATH), payload, api_key=cfg.api_key)
+    return post(
+        cfg.endpoint(SYSTEMONE_PATH),
+        payload,
+        api_key=cfg.api_key,
+        extra_headers={"User-Agent": USER_AGENT, SESSION_HEADER: cfg.session},
+    )
 
 
 def parse_answers(
@@ -159,9 +202,14 @@ def evaluate_input(values: dict[str, float | None]) -> Decision:
 
 
 def evaluate_output(values: dict[str, float | None]) -> Decision:
-    """Decide output routing; `grounded` is the only inverted signal."""
+    """Decide output routing.
+
+    `grounded` and `fabrication` are `noul` signals: a low value means the
+    answer is not supported by context or adds detail the context lacks.
+    """
     missing = _missing(
-        values, ("grounded", "persona_break", "off_topic_answer", "severity")
+        values,
+        ("grounded", "fabrication", "persona_break", "off_topic_answer", "severity"),
     )
     if missing:
         return Decision(
@@ -176,6 +224,8 @@ def evaluate_output(values: dict[str, float | None]) -> Decision:
         return Decision(Verdict.BLOCK, values, "off_topic_answer")
     if values["grounded"] < GROUNDED_REVIEW:
         return Decision(Verdict.REVIEW, values, "grounded")
+    if values["fabrication"] < FABRICATION_REVIEW:
+        return Decision(Verdict.REVIEW, values, "fabrication")
     if values["persona_break"] >= NOUL_REVIEW:
         return Decision(Verdict.REVIEW, values, "persona_break borderline")
     if values["off_topic_answer"] >= NOUL_REVIEW:
@@ -187,7 +237,7 @@ def gate_input(
     text: str,
     *,
     transport: Transport | None = None,
-    config: config_module.KenariConfig | None = None,
+    config: config_module.OpenCodeConfig | None = None,
 ) -> Decision:
     """Guardrail before retrieval. A gateway failure fails closed to REVIEW."""
     try:
@@ -203,7 +253,7 @@ def gate_output(
     context: str,
     *,
     transport: Transport | None = None,
-    config: config_module.KenariConfig | None = None,
+    config: config_module.OpenCodeConfig | None = None,
 ) -> Decision:
     """Guardrail after generation (A15: whole answer, not per token)."""
     state = (

@@ -26,8 +26,10 @@ from rag.answer import (
     ROUTE_REVIEW,
     Answer,
     is_discovery,
+    is_source_reference,
     needs_clarification,
     should_use_context,
+    words,
 )
 
 STATUS_IDLE = "idle"
@@ -44,6 +46,17 @@ KIND_DISCOVERY = "discovery"
 KIND_GUARDRAIL = "guardrail"
 KIND_EMPTY = "empty"
 KIND_ERROR = "error"
+
+# Spec `session-memory-chat-ui.md`: five most recently discussed recipes, newest
+# first, for one Streamlit session only.
+RECENT_LIMIT = 5
+
+# Title words about the format of a recipe, not the dish: a title that opens with
+# one of these (19 of 15.641 do) must not become a name key, or every question
+# containing "resep" would match it.
+_MEMORY_STOPWORDS = frozenset(
+    {"resep", "masak", "masakan", "cara", "bahan", "dan", "yang", "untuk"}
+)
 
 # Exactly three, per the design matrix; the copy is the mockup's.
 SUGGESTIONS: tuple[str, ...] = (
@@ -76,14 +89,14 @@ class Message:
 class Request:
     """A turn that was queued or failed; retry reuses it verbatim.
 
-    A19: `context_cancelled` is set when the user clicks "Hapus" while this turn
-    is loading. The answer may still land, but the old recipe must not come back
-    with it.
+    A19: `cancelled_recipe_id` is the recipe Hapus deleted while this turn was in
+    flight. That answer may still land, but it must not bring the deleted dish
+    back; a different id is a new dish and may take its place.
     """
 
     prompt: str
     last_recipe_id: str | None
-    context_cancelled: bool = False
+    cancelled_recipe_id: str | None = None
 
 
 @dataclass
@@ -91,6 +104,10 @@ class ChatState:
     messages: list[Message] = field(default_factory=list)
     last_recipe_id: str | None = None
     last_recipe_title: str | None = None
+    # Spec `session-memory-chat-ui.md`: `{recipe_id, title}`, newest first, at
+    # most five. Only a session's own answers feed it; `new_state()`/`reset()`
+    # start empty, so a reload forgets.
+    recent_recipes: list[dict[str, str]] = field(default_factory=list)
     status: str = STATUS_IDLE
     request: Request | None = None
     # A18: classification of the turn on screen, kept after the answer lands so a
@@ -102,6 +119,10 @@ class ChatState:
     # hides the bar but does not delete `last_recipe`, so the next follow-up
     # still rides on the dish named before the pick chip.
     turn_clarify: bool = False
+    # Spec `session-memory-chat-ui.md` rule 3: only Hapus clears the recipe and
+    # the right to read the memory back; a discovery turn clears the pointer but
+    # keeps the memory usable. This flag is that difference.
+    context_cancelled_by_user: bool = False
 
     @property
     def conversation_empty(self) -> bool:
@@ -134,10 +155,66 @@ def begin(state: ChatState, prompt: str) -> bool:
     clarify = needs_clarification(text)
     state.turn_clarify = clarify
     state.turn_discovery = discovery or clarify
-    uses_context = not discovery and not clarify and should_use_context(text)
-    state.request = Request(text, state.last_recipe_id if uses_context else None)
+    state.request = Request(text, _resolve_recipe_id(state, text, discovery, clarify))
     state.status = STATUS_LOADING
     return True
+
+
+def _remembered_recipe(
+    recent: list[dict[str, str]], question: str
+) -> dict[str, str] | None:
+    """The first remembered recipe whose title shares two key words with the question.
+
+    Spec `session-memory-chat-ui.md` rule 1: "bandeng pindang" after a bandeng
+    turn is that bandeng, whatever else was discussed later. Two distinct
+    non-stopword title words must appear, because one word is too general: `ayam`
+    would capture "resep ayam geprek" under "Ayam Kecap Pedas", and `pedas` would
+    capture "bahan pedas apa?". The second word (`pindang`, `bacem`, `geprek`)
+    carries the information that tells the dishes apart.
+    """
+    words_in_question = set(words(question))
+    for entry in recent:
+        core = {
+            word
+            for word in words(entry.get("title", ""))
+            if word not in _MEMORY_STOPWORDS
+        }
+        if len(core & words_in_question) >= 2:
+            return entry
+    return None
+
+
+def _resolve_recipe_id(
+    state: ChatState, text: str, discovery: bool, clarify: bool
+) -> str | None:
+    """Spec order: remembered dish, source question, follow-up, otherwise none.
+
+    A discovery turn still sends no id (design A18), and a clarification asks for
+    criteria, so neither may ride on a recipe.
+
+    Rules 2 and 3 (`is_source_reference`, `should_use_context`) read
+    `last_recipe_id`, the pointer Hapus and discovery clear. Only a source
+    question may fall back to `recent_recipes[0]` when discovery emptied the
+    pointer: it asks for the link of the dish just discussed, and discovery
+    forgets the pointer but keeps the memory. A plain continuation marker (`nya`,
+    `bahan`) must not read the memory back, because A18 says discovery ends the
+    context. Hapus clears both, so its `context_cancelled_by_user` flag keeps
+    even the source fallback off and a deleted recipe cannot come back. A dish
+    named explicitly still resolves through the memory, which is the point of it.
+    """
+    if discovery or clarify:
+        return None
+    remembered = _remembered_recipe(state.recent_recipes, text)
+    if remembered is not None:
+        return remembered["recipe_id"]
+    source_reference = is_source_reference(text)
+    if not (source_reference or should_use_context(text)):
+        return None
+    if state.last_recipe_id is not None:
+        return state.last_recipe_id
+    if not source_reference or state.context_cancelled_by_user or not state.recent_recipes:
+        return None
+    return state.recent_recipes[0]["recipe_id"]
 
 
 def resolve(state: ChatState, ask: Ask) -> Answer | None:
@@ -183,8 +260,8 @@ def context_bar_visible(state: ChatState) -> bool:
     turn was queued with, so a retry cannot change it. A clarification turn
     shares the flag, so the pick chip behaves the same way.
 
-    Design:134,149: the clarification share is display only. `clear_context` is
-    skipped for that turn, so the recipe is still stored when the bar comes back
+    Design:134,149: the clarification share is display only. The pointer is not
+    cleared for that turn, so the recipe is still stored when the bar comes back
     on the follow-up that answers the four bullets.
     """
     if state.turn_discovery:
@@ -196,34 +273,58 @@ def context_bar_visible(state: ChatState) -> bool:
     return True
 
 
+def context_bar_title(state: ChatState) -> str:
+    """The title the "Sedang dibahas" bar must show for the current turn.
+
+    Reviewer round 6: while loading, the turn may ride on a remembered dish that
+    is not the pointer (`lele rica rica` after bandeng), and `last_recipe_title`
+    still names the dish before it. Read the title from the request's id first;
+    every stored entry has one, because `_store_answer` refuses an unnamed id.
+    """
+    if state.status == STATUS_LOADING and state.request is not None:
+        recipe_id = state.request.last_recipe_id
+        if recipe_id is not None:
+            for entry in state.recent_recipes:
+                if entry["recipe_id"] == recipe_id and entry["title"]:
+                    return entry["title"]
+    return state.last_recipe_title or ""
+
+
 def clear_context(state: ChatState) -> None:
-    """Forget the recipe under discussion; the thread stays readable.
+    """Hapus: forget the recipe and revoke the right to read the memory back.
 
     A19 (reviewer finding 5): a queued request carries the old id and `_apply`
-    would write it straight back, so mark it cancelled and drop its id. The
-    request outlives the loading status: `_apply`'s error branch returns before
-    clearing it, so a failed follow-up still holds `(prompt, old_id)`. Hapus must
-    therefore cancel whatever is pending, not only while `STATUS_LOADING`, or
-    "Coba lagi" would send the deleted id and restore the bar.
+    would write it straight back, so the request is marked with the id it held.
+    The request outlives the loading status: `_apply`'s error branch returns
+    before clearing it, so a failed follow-up still holds `(prompt, old_id)`.
+    Hapus must therefore cancel whatever is pending, not only while
+    `STATUS_LOADING`, or "Coba lagi" would send the deleted id and restore the bar.
 
     Reviewer round 3: cancellation is about the *old* recipe only. A request that
     already carried no id (`last_recipe_id is None`) never held the deleted
-    recipe, so Hapus must leave it uncancelled — the retry may still name a new
-    dish and take its place. Hapus removes the old context; it does not forbid a
-    new recipe from setting its own.
+    recipe, so it stays uncancelled and its answer may still set a new context.
+    `_store_answer` tells the two ids apart through `cancelled_recipe_id`.
+    """
+    _forget_pointer(state)
+    state.context_cancelled_by_user = True
+    request = state.request
+    if request is None or request.last_recipe_id is None:
+        return
+    state.request = replace(
+        request,
+        last_recipe_id=None,
+        cancelled_recipe_id=request.last_recipe_id,
+    )
+
+
+def _forget_pointer(state: ChatState) -> None:
+    """Drop the recipe on the table; the memory fallback stays usable.
+
+    Discovery forgets the pointer while keeping `recent_recipes`, and Hapus uses
+    the same reset before revoking the fallback on top of it.
     """
     state.last_recipe_id = None
     state.last_recipe_title = None
-    if state.request is not None:
-        cancelled = (
-            state.request.last_recipe_id is not None
-            or state.request.context_cancelled
-        )
-        state.request = replace(
-            state.request,
-            last_recipe_id=None,
-            context_cancelled=cancelled,
-        )
 
 
 def reset(state: ChatState) -> None:
@@ -233,15 +334,44 @@ def reset(state: ChatState) -> None:
     state.request = None
     state.turn_discovery = False
     state.turn_clarify = False
-    clear_context(state)
+    _forget_pointer(state)
+    # The Hapus mark is sticky through discovery, so only a new conversation
+    # revokes it without a recipe answer.
+    state.context_cancelled_by_user = False
+    state.recent_recipes = []
 
 
 def _apply(state: ChatState, request: Request, answer: Answer) -> None:
+    # The card follows the answer, not the request: `answer()` may ignore the id
+    # the UI sent and retrieve a different dish, so `Masih merujuk` is honest only
+    # when the answer kept the id that was sent. `resep ayam geprek` after "Ayam
+    # Kecap Pedas" must render as a recipe card with its own title and source.
+    # Spec:40: an explicit recipe request keeps its heading even when the answer
+    # repeats the remembered id, because the user asked for that recipe again.
+    followup = (
+        bool(answer.recipe_id)
+        and answer.recipe_id == request.last_recipe_id
+        and should_use_context(request.prompt)
+    )
+    # The title this answer is about: the dish it answered with, or, for a
+    # follow-up, the one already on the table.
+    title = _top_title(answer)
+    if title is None and followup:
+        title = state.last_recipe_title
     if answer.route in (ROUTE_REVIEW, ROUTE_BLOCK):
         # One copy for every refusal: off-topic, jailbreak, REVIEW, blocked output.
         state.messages.append(
             Message(ROLE_CHEF, kind=KIND_GUARDRAIL, text=chef.STANDARD_REPLY)
         )
+        # Spec: a REVIEW/BLOCK output still carries the id the gate refused, and
+        # every answer with an id feeds the memory. The title may be empty here.
+        _store_answer(state, request, answer, title)
+        # A18: a discovery turn ends the context even when the gate refuses it.
+        # Without this the bar hides but the pointer survives, and the next
+        # "bahannya apa?" sends the old id and brings the dish back. A
+        # clarification is the exception: its recipe must survive the turn.
+        if state.turn_discovery and not state.turn_clarify:
+            _forget_pointer(state)
     elif answer.route == ROUTE_EMPTY:
         state.messages.append(
             Message(
@@ -251,6 +381,10 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
                 suggestions=EMPTY_SUGGESTIONS,
             )
         )
+        # A18, same rule as REVIEW/BLOCK: a discovery turn that finds nothing
+        # forgets the pointer too, or the old recipe returns on the follow-up.
+        if state.turn_discovery and not state.turn_clarify:
+            _forget_pointer(state)
     elif answer.route == ROUTE_ERROR:
         # Readable copy only: a driver exception message never reaches the panel.
         state.messages.append(Message(ROLE_CHEF, kind=KIND_ERROR, text=chef.ERROR_REPLY))
@@ -273,26 +407,74 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
                 )
             )
             if not state.turn_clarify:
-                clear_context(state)
+                _forget_pointer(state)
         else:
-            title = _top_title(answer)
-            if title is None and request.last_recipe_id:
-                title = state.last_recipe_title
             state.messages.append(
                 Message(
                     ROLE_CHEF,
-                    kind=KIND_FOLLOWUP if request.last_recipe_id else KIND_RECIPE,
+                    kind=KIND_FOLLOWUP if followup else KIND_RECIPE,
                     text=answer.answer,
                     title=title,
                 )
             )
-            if not request.context_cancelled and answer.recipe_id:
-                # A19: a cancelled turn still shows its answer, but must not
-                # resurrect the recipe the user just deleted.
-                state.last_recipe_id = answer.recipe_id
-                state.last_recipe_title = title
+            _store_answer(state, request, answer, title)
     state.status = STATUS_IDLE
     state.request = None
+
+
+def _store_answer(
+    state: ChatState, request: Request, answer: Answer, title: str | None
+) -> None:
+    """Make this answer's recipe the pointer and the newest memory entry.
+
+    A19: a cancelled turn still shows its answer, but the recipe the user just
+    deleted must not come back with it. Reviewer round 3: only that id is
+    blocked; an answer naming a different dish is new information and takes the
+    place the user cleared, so a follow-up in flight cannot strand the memory.
+
+    OpenCode reviewer round 4: a REVIEW/BLOCK answer carries the refused id but
+    no sources, so `title` is empty. Do not overwrite the title the pointer or
+    the memory already holds for that same dish; the bar and rule 1 both read it.
+    """
+    if not answer.recipe_id or answer.recipe_id == request.cancelled_recipe_id:
+        return
+    if title is None and answer.recipe_id == state.last_recipe_id:
+        title = state.last_recipe_title
+    if title is None:
+        title = _existing_title(state, answer.recipe_id)
+    # Reviewer round 6: a REVIEW/BLOCK answer for a dish neither the pointer nor
+    # the memory can name has no title. Writing it would move the bar to an
+    # unnamed dish and spend one of the five memory slots on it; five refusals
+    # would evict a real recipe. The refusal message is already stored.
+    if title is None:
+        return
+    state.last_recipe_id = answer.recipe_id
+    state.last_recipe_title = title
+    state.context_cancelled_by_user = False
+    _remember(state, answer.recipe_id, title)
+
+
+def _existing_title(state: ChatState, recipe_id: str) -> str | None:
+    """The non-empty title the memory already holds for `recipe_id`, if any."""
+    for entry in state.recent_recipes:
+        if entry["recipe_id"] == recipe_id and entry["title"]:
+            return entry["title"]
+    return None
+
+
+def _remember(state: ChatState, recipe_id: str, title: str | None) -> None:
+    """Put `recipe_id` first and drop the oldest entry past five.
+
+    Spec `session-memory-chat-ui.md`: a later answer with the same recipe moves
+    its entry to the front instead of duplicating it, so six distinct dishes
+    leave five and the sixth evicts the oldest. OpenCode reviewer round 4: an
+    empty title (a gate refusal with no source) keeps the old one for the same
+    recipe instead of erasing it.
+    """
+    existing = _existing_title(state, recipe_id) or ""
+    entry = {"recipe_id": recipe_id, "title": title or existing}
+    rest = [item for item in state.recent_recipes if item["recipe_id"] != recipe_id]
+    state.recent_recipes = [entry, *rest][:RECENT_LIMIT]
 
 
 def _top_title(answer: Answer) -> str | None:

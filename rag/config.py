@@ -1,9 +1,15 @@
-"""Configuration seams: `.env` reading, Kenari credentials, `PG_DSN`.
+"""Configuration seams: `.env` reading, OpenCode Go credentials, `PG_DSN`.
 
 Secrets stay in the environment or in the git-ignored `.env`; nothing here logs
 or embeds a key. `parse_env` is a tiny `.env` reader rather than a new
-dependency, and it strips the inline comment the Kenari line carries
-(`https://kenari.id/v1 # openAI compatible`, spec A8 prasyarat).
+dependency, and it strips the inline comment those lines carry
+(`https://opencode.ai/zen/go/v1 # gateway`, spec A8 prasyarat).
+
+One gateway serves both roles (ADR 0004): `chef_config()` returns the
+chat-completions model the chef writes with, `guardrail_config()` returns the
+`decision` model System One gates with. They share `OPENCODE_API_KEY`,
+`OPENCODE_BASE_URL`, and `OPENCODE_SESSION`, and differ only in the model env
+var, so a missing OpenCode key cannot silently fall back to another provider.
 """
 
 from __future__ import annotations
@@ -14,8 +20,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
-DEFAULT_BASE_URL = "https://kenari.id/v1"
-DEFAULT_CHEF_MODEL = "deepseek-v4-1-flash"
+
+# OpenCode Go gateway, shared by the chef (ADR 0003) and the guardrail
+# (ADR 0004). `jev-1.14` is a `decision` model, so it may only be called through
+# `/systemone`; the chef stays on a chat-completions model. The session header is
+# required by the host and stable per app session.
+DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1"
+DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash"
+DEFAULT_GUARDRAIL_MODEL = "jev-1.14"
+DEFAULT_OPENCODE_SESSION = "project-nlp-rag-session"
+USER_AGENT = "project-nlp-rag/1.0"
+SESSION_HEADER = "x-opencode-session"
 
 # A comment starts at whitespace followed by `#`, the usual .env rule. A `#`
 # glued to a value is data, so an API key containing `#` is not truncated.
@@ -65,33 +80,65 @@ def load_env(
 
 
 @dataclass(frozen=True)
-class KenariConfig:
-    """Kenari base URL, key and chef model. The key never appears in `repr`."""
+class OpenCodeConfig:
+    """One OpenCode Go endpoint: base URL, key, model, and session header.
+
+    The key never appears in `repr`. The chef uses a chat-completions model and
+    the guardrail a `decision` model; nothing else about the endpoint differs.
+    """
 
     base_url: str
     api_key: str = field(repr=False)
-    chef_model: str = DEFAULT_CHEF_MODEL
+    model: str = DEFAULT_OPENCODE_MODEL
+    session: str = DEFAULT_OPENCODE_SESSION
 
     def endpoint(self, path: str) -> str:
         return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
-def kenari_config(
-    *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
-) -> KenariConfig:
+def _opencode_config(
+    *, env: dict[str, str] | None, env_file: str | Path, model_var: str, default_model: str
+) -> OpenCodeConfig:
     values = load_env(env=env, env_file=env_file)
-    api_key = values.get("KENARI_API_KEY", "").strip()
+    api_key = values.get("OPENCODE_API_KEY", "").strip()
     if not api_key:
         raise ConfigError(
-            "KENARI_API_KEY tidak ditemukan. Isi variabel environment atau baris "
-            "KENARI_API_KEY di .env repo (berkas itu tidak masuk git)."
+            "OPENCODE_API_KEY tidak ditemukan. Isi variabel environment atau baris "
+            "OPENCODE_API_KEY di .env repo (berkas itu tidak masuk git). Kunci "
+            "tersebut dipakai koki dan guardrail."
         )
-    base_url = values.get("KENARI_BASE_URL", "").strip() or DEFAULT_BASE_URL
-    chef_model = values.get("KENARI_CHEF_MODEL", "").strip() or DEFAULT_CHEF_MODEL
-    return KenariConfig(
+    base_url = values.get("OPENCODE_BASE_URL", "").strip() or DEFAULT_OPENCODE_BASE_URL
+    model = values.get(model_var, "").strip() or default_model
+    session = values.get("OPENCODE_SESSION", "").strip() or DEFAULT_OPENCODE_SESSION
+    return OpenCodeConfig(
         base_url=base_url.rstrip("/"),
         api_key=api_key,
-        chef_model=chef_model,
+        model=model,
+        session=session,
+    )
+
+
+def chef_config(
+    *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
+) -> OpenCodeConfig:
+    """Read the chef's chat model settings from OpenCode Go."""
+    return _opencode_config(
+        env=env,
+        env_file=env_file,
+        model_var="OPENCODE_CHEF_MODEL",
+        default_model=DEFAULT_OPENCODE_MODEL,
+    )
+
+
+def guardrail_config(
+    *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
+) -> OpenCodeConfig:
+    """Read the System One guardrail's `decision` model from OpenCode Go."""
+    return _opencode_config(
+        env=env,
+        env_file=env_file,
+        model_var="OPENCODE_GUARDRAIL_MODEL",
+        default_model=DEFAULT_GUARDRAIL_MODEL,
     )
 
 

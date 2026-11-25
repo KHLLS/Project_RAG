@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from prompts import chef
-from rag.answer import Answer, Source
+from rag.answer import Answer, Source, words
 from ui import components
 from ui import state as chat
 
@@ -245,7 +245,21 @@ def test_retry_after_a_followup_keeps_the_recipe_id_of_that_turn():
     assert recorder.calls[2] == ("berapa lama?", "sapi:7")
 
 
-def test_a_new_recipe_request_does_not_carry_the_old_recipe_id():
+def test_a_request_for_a_different_dish_does_not_carry_the_old_recipe_id():
+    recorder = Recorder(pass_answer())
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+    chat.resolve(state, recorder)
+
+    chat.begin(state, "resep ayam goreng")
+
+    assert state.request == chat.Request("resep ayam goreng", None)
+
+
+def test_a_request_that_names_a_remembered_dish_rides_on_that_dish():
+    """Spec `session-memory-chat-ui.md` rule 1: a name in memory wins even when
+    the sentence also says "resep". Retrieval still decides, because the answer
+    seam only reuses an id for a follow-up marker (rag.answer.py:258)."""
     recorder = Recorder(pass_answer())
     state = chat.new_state()
     chat.begin(state, "resep rendang")
@@ -253,29 +267,35 @@ def test_a_new_recipe_request_does_not_carry_the_old_recipe_id():
 
     chat.begin(state, "Resep rendang daging sapi")
 
-    assert state.request == chat.Request("Resep rendang daging sapi", None)
+    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7")
 
 
 def test_new_recipe_turn_is_labelled_recipe_and_the_next_followup_still_has_context():
+    ayam = Source(
+        recipe_id="ayam:3",
+        title="Ayam Goreng",
+        source_url="https://cookpad.com/id/resep/3",
+        loves=9,
+    )
     recorder = Recorder(
         pass_answer(),
-        pass_answer(),
-        Answer("Masih rendang.", (pass_answer().sources[0],), "pass", "sapi:7"),
+        Answer("Ini ayam.", (ayam,), "pass", "ayam:3"),
+        Answer("Masih ayam.", (ayam,), "pass", "ayam:3"),
     )
     state = chat.new_state()
     chat.begin(state, "resep rendang")
     chat.resolve(state, recorder)
 
-    chat.begin(state, "Resep rendang daging sapi")
+    chat.begin(state, "Resep ayam goreng")
     chat.resolve(state, recorder)
 
-    assert recorder.calls[1] == ("Resep rendang daging sapi", None)
+    assert recorder.calls[1] == ("Resep ayam goreng", None)
     assert state.messages[-1].kind == chat.KIND_RECIPE
 
-    chat.begin(state, "berapa lama diungkepnya?")
+    chat.begin(state, "berapa lama menggorengnya?")
     chat.resolve(state, recorder)
 
-    assert recorder.calls[2] == ("berapa lama diungkepnya?", "sapi:7")
+    assert recorder.calls[2] == ("berapa lama menggorengnya?", "ayam:3")
     assert state.messages[-1].kind == chat.KIND_FOLLOWUP
 
 
@@ -450,7 +470,8 @@ def test_begin_keeps_a_named_recipe_out_of_the_discovery_bucket():
 
     chat.begin(state, "Resep rendang daging sapi")
 
-    assert state.request == chat.Request("Resep rendang daging sapi", None)
+    # Rule 1 of the memory spec resolves the remembered dish even with "resep".
+    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7")
     assert state.turn_discovery is False
 
 
@@ -468,6 +489,12 @@ def test_context_bar_is_hidden_for_a_discovery_turn_in_every_state(route):
     chat.resolve(state, Recorder(result))
 
     assert chat.context_bar_visible(state) is False
+    # The bar hiding is not enough: the pointer itself must be gone, or the next
+    # follow-up sends the old id and the dish comes back. A clarification turn
+    # is the exception (`test_memory_survives_a_static_clarification`).
+    if route in ("review", "block", "empty"):
+        assert state.last_recipe_id is None
+        assert state.last_recipe_title is None
 
 
 def test_discovery_pass_renders_prose_and_forgets_the_old_recipe():
@@ -552,17 +579,26 @@ def test_discovery_render_ignores_a_stray_title():
 
 
 def test_specific_recipe_after_discovery_brings_back_the_heading_and_the_bar():
+    ayam = Source(
+        recipe_id="ayam:3",
+        title="Ayam Goreng",
+        source_url="https://cookpad.com/id/resep/3",
+        loves=9,
+    )
     state = _state_with_recipe()
     chat.begin(state, "Masak apa yang cepat")
     chat.resolve(state, Recorder(discovery_answer()))
 
-    chat.begin(state, "resep rendang daging sapi")
-    chat.resolve(state, Recorder(pass_answer()))
+    chat.begin(state, "resep ayam goreng")
+    chat.resolve(
+        state,
+        Recorder(Answer("Siap. Ini ayam goreng.", (ayam,), "pass", "ayam:3")),
+    )
 
     message = state.messages[-1]
     assert message.kind == chat.KIND_RECIPE
-    assert message.title == "Rendang Daging Sapi"
-    assert state.last_recipe_id == "sapi:7"
+    assert message.title == "Ayam Goreng"
+    assert state.last_recipe_id == "ayam:3"
     assert chat.context_bar_visible(state) is True
     html = components.message_html(message)
     assert "rq-recipe-title" in html
@@ -614,7 +650,7 @@ def test_clear_context_during_loading_sends_no_recipe_id_and_keeps_it_forgotten(
     chat.clear_context(state)  # Hapus is clicked while the answer is still loading
     assert state.request is not None
     assert state.request.last_recipe_id is None
-    assert state.request.context_cancelled is True
+    assert state.request.cancelled_recipe_id == "sapi:7"
 
     chat.resolve(state, recorder)
 
@@ -632,7 +668,7 @@ def test_a_followup_without_clearing_still_keeps_the_recipe_after_resolve():
     chat.resolve(state, recorder)
 
     chat.begin(state, "berapa lama diungkepnya?")
-    assert state.request is not None and state.request.context_cancelled is False
+    assert state.request is not None and state.request.cancelled_recipe_id is None
     chat.resolve(state, recorder)
 
     assert recorder.calls[-1] == ("berapa lama diungkepnya?", "sapi:7")
@@ -667,7 +703,7 @@ def test_clear_context_during_error_drops_the_pending_followup_context():
     chat.clear_context(state)
     assert state.request is not None
     assert state.request.last_recipe_id is None
-    assert state.request.context_cancelled is True
+    assert state.request.cancelled_recipe_id == "sapi:7"
 
     assert chat.retry(state) is True
     chat.resolve(state, recorder)
@@ -719,7 +755,7 @@ def test_clear_context_after_a_raised_seam_failure_also_cancels_the_request():
     chat.clear_context(state)
     assert state.request is not None
     assert state.request.last_recipe_id is None
-    assert state.request.context_cancelled is True
+    assert state.request.cancelled_recipe_id == "sapi:7"
 
 
 def test_clear_context_after_a_guardrail_leaves_nothing_for_retry_to_rearm():
@@ -770,7 +806,7 @@ def test_clear_context_during_a_new_recipe_error_lets_the_retry_set_its_own_cont
     chat.clear_context(state)
     # Nothing old to cancel: this turn never carried the deleted id.
     assert state.request is not None
-    assert state.request.context_cancelled is False
+    assert state.request.cancelled_recipe_id is None
 
     assert chat.retry(state) is True
     chat.resolve(state, recorder)
@@ -781,3 +817,708 @@ def test_clear_context_during_a_new_recipe_error_lets_the_retry_set_its_own_cont
     assert state.last_recipe_id == "ayam:3"
     assert state.last_recipe_title == "Ayam Goreng"
     assert chat.context_bar_visible(state) is True
+
+
+# --- Spec `session-memory-chat-ui.md`: one-session recipe memory ---
+
+LELE = Source(
+    recipe_id="lele:12",
+    title="Lele Rica Rica Kemangi",
+    source_url="https://cookpad.com/id/resep/12",
+    loves=5,
+)
+BANDENG = Source(
+    recipe_id="ikan:3",
+    title="Bandeng Masak Pindang Serani",
+    source_url="https://cookpad.com/id/resep/3",
+    loves=8,
+)
+
+
+def _discuss(state: chat.ChatState, recorder: Recorder, prompt: str) -> None:
+    assert chat.begin(state, prompt) is True
+    chat.resolve(state, recorder)
+
+
+def _memory_ids(state: chat.ChatState) -> list[str]:
+    return [entry["recipe_id"] for entry in state.recent_recipes]
+
+
+def test_source_question_after_bandeng_rides_bandeng_not_lele():
+    """The demo sequence: lele -> bandeng -> "kasih link ... resep aslinya".
+
+    The third turn must keep bandeng; a source marker outranks the bare word
+    "resep" that used to drop the context.
+    """
+    recorder = Recorder(
+        Answer("Siap, lele.", (LELE,), "pass", "lele:12"),
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+        Answer("Ini tautannya.", (BANDENG,), "pass", "ikan:3"),
+    )
+    state = chat.new_state()
+    # `gampang sekali` is a discovery marker (A18), so it would never store lele;
+    # the specific-recipe form is what AC1 actually depends on.
+    _discuss(state, recorder, "resep lele rica rica kemangi")
+    _discuss(state, recorder, "resep bandeng pindang serani")
+    assert _memory_ids(state) == ["ikan:3", "lele:12"]
+
+    prompt = "kasih link source postingannya dong gw mau liat resep aslinya"
+    chat.begin(state, prompt)
+    assert state.request == chat.Request(prompt, "ikan:3")
+
+    chat.resolve(state, recorder)
+    assert recorder.calls[-1] == (prompt, "ikan:3")
+    assert state.last_recipe_id == "ikan:3"
+    assert state.last_recipe_title == "Bandeng Masak Pindang Serani"
+    message = state.messages[-1]
+    assert message.title == "Bandeng Masak Pindang Serani"
+    # Casefold both sides: the card renders "Lele Rica Rica Kemangi" with a
+    # capital, so a bare lowercase probe would pass even if bandeng regressed.
+    html = components.message_html(message).lower()
+    assert "lele" not in html
+
+
+def test_a_remembered_dish_beats_the_newest_entry():
+    """After lele -> bandeng -> lele, "bandeng pindang" is still bandeng."""
+    recorder = Recorder(
+        Answer("Siap, lele.", (LELE,), "pass", "lele:12"),
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+        Answer("Masih lele.", (LELE,), "pass", "lele:12"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep lele rica rica kemangi")
+    _discuss(state, recorder, "resep bandeng pindang serani")
+    _discuss(state, recorder, "lele rica rica")
+
+    # Re-discussing lele moves it to the front, not a duplicate.
+    assert _memory_ids(state) == ["lele:12", "ikan:3"]
+
+    chat.begin(state, "bandeng pindang")
+    assert state.request == chat.Request("bandeng pindang", "ikan:3")
+
+
+def test_followup_after_rendang_still_sends_sapi_7():
+    recorder = Recorder(
+        pass_answer(),
+        Answer("Masih rendang.", (SOURCE,), "pass", "sapi:7"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+    assert state.recent_recipes == [
+        {"recipe_id": "sapi:7", "title": "Rendang Daging Sapi"}
+    ]
+
+    chat.begin(state, "berapa lama diungkepnya?")
+    assert state.request == chat.Request("berapa lama diungkepnya?", "sapi:7")
+
+    chat.resolve(state, recorder)
+    assert recorder.calls[-1] == ("berapa lama diungkepnya?", "sapi:7")
+    assert state.messages[-1].kind == chat.KIND_FOLLOWUP
+    assert state.messages[-1].title == "Rendang Daging Sapi"
+    assert state.last_recipe_id == "sapi:7"
+    assert _memory_ids(state) == ["sapi:7"]
+
+
+def test_a_sixth_recipe_evicts_the_oldest_memory_entry():
+    recorder = Recorder(
+        *[
+            Answer(
+                f"Menu {index}.",
+                (
+                    Source(
+                        f"menu:{index}",
+                        f"Menu {index}",
+                        f"https://example.test/{index}",
+                        index,
+                    ),
+                ),
+                "pass",
+                f"menu:{index}",
+            )
+            for index in range(6)
+        ]
+    )
+    state = chat.new_state()
+    for index in range(5):
+        _discuss(state, recorder, f"resep ke-{index}")
+    assert _memory_ids(state) == [f"menu:{index}" for index in (4, 3, 2, 1, 0)]
+
+    _discuss(state, recorder, "resep ke-5")
+
+    assert len(state.recent_recipes) == chat.RECENT_LIMIT
+    assert _memory_ids(state) == [f"menu:{index}" for index in (5, 4, 3, 2, 1)]
+
+
+def test_new_state_starts_with_no_recipe_memory():
+    assert chat.new_state().recent_recipes == []
+
+
+def test_reset_clears_the_recipe_memory():
+    state = _state_with_recipe()
+    assert _memory_ids(state) == ["sapi:7"]
+
+    chat.reset(state)
+
+    assert state.recent_recipes == []
+
+
+@pytest.mark.parametrize("route", ["empty", "error", "review", "block"])
+def test_memory_survives_a_non_recipe_branch(route):
+    state = _state_with_recipe()
+    before = [dict(entry) for entry in state.recent_recipes]
+
+    chat.begin(state, "es krim durian")
+    chat.resolve(state, Recorder(Answer(chef.EMPTY_REPLY, (), route, None)))
+
+    assert state.recent_recipes == before
+
+
+def test_memory_survives_a_static_clarification():
+    state = _state_with_recipe()
+    before = [dict(entry) for entry in state.recent_recipes]
+
+    chat.begin(state, "Bantu saya pilih resep")
+    chat.resolve(
+        state,
+        Recorder(Answer(chef.CLARIFY_REPLY, (), "pass", None, discovery=True)),
+    )
+
+    assert state.recent_recipes == before
+    assert state.last_recipe_id == "sapi:7"
+
+
+def test_memory_survives_a_discovery_turn():
+    state = _state_with_recipe()
+    before = [dict(entry) for entry in state.recent_recipes]
+
+    chat.begin(state, "Masak apa yang cepat")
+    chat.resolve(state, Recorder(discovery_answer()))
+
+    assert state.recent_recipes == before
+    assert state.last_recipe_id is None
+
+
+def test_a_followup_after_hapus_does_not_read_the_memory_back():
+    """Hapus still wins over a generic follow-up or source question (A19).
+
+    The memory keeps the dish so a later explicit mention works, but a turn that
+    only points at "the recipe" must not resurrect what the user deleted.
+    """
+    state = _state_with_recipe()
+    chat.clear_context(state)
+
+    chat.begin(state, "berapa lama diungkepnya?")
+    assert state.request == chat.Request("berapa lama diungkepnya?", None)
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", None)
+
+
+# --- Reviewer round 4: one source predicate, Hapus vs discovery, narrow key ---
+
+AYAM_KECAP = Source(
+    recipe_id="ayam:9",
+    title="Ayam Kecap Pedas",
+    source_url="https://cookpad.com/id/resep/9",
+    loves=7,
+)
+
+
+def test_a_bare_link_question_after_bandeng_stays_on_bandeng():
+    """`kasih tautan` also means "the recipe on the table", not a new retrieval."""
+    state = chat.new_state()
+    _discuss(
+        state,
+        Recorder(Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3")),
+        "resep bandeng pindang serani",
+    )
+
+    chat.begin(state, "kasih tautan")
+
+    assert state.request == chat.Request("kasih tautan", "ikan:3")
+
+
+def test_a_link_question_that_names_another_dish_sends_no_recipe_id():
+    """`kasih link resep ayam goreng` asks for a new dish, so the bare `link`
+    loses to the new-recipe marker inside the one shared predicate."""
+    state = chat.new_state()
+    _discuss(
+        state,
+        Recorder(Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3")),
+        "resep bandeng pindang serani",
+    )
+
+    chat.begin(state, "kasih link resep ayam goreng")
+
+    assert state.request == chat.Request("kasih link resep ayam goreng", None)
+    assert state.request.last_recipe_id is None
+
+
+def test_a_source_question_after_discovery_uses_the_remembered_dish():
+    """Discovery empties the pointer but keeps the memory; a later source
+    question falls back to `recent_recipes[0]`."""
+    recorder = Recorder(pass_answer(), discovery_answer())
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+
+    chat.begin(state, "Masak apa yang cepat")
+    chat.resolve(state, recorder)
+    assert state.last_recipe_id is None
+    assert _memory_ids(state) == ["sapi:7"]
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", "sapi:7")
+
+
+def test_hapus_after_discovery_keeps_the_memory_fallback_off():
+    """Hapus empties both the pointer and the right to read the memory back."""
+    recorder = Recorder(pass_answer(), discovery_answer())
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+    chat.begin(state, "Masak apa yang cepat")
+    chat.resolve(state, recorder)
+    assert _memory_ids(state) == ["sapi:7"]
+
+    chat.clear_context(state)
+    assert state.context_cancelled_by_user is True
+    assert _memory_ids(state) == ["sapi:7"]  # explicit names still work
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", None)
+
+
+def test_an_adjective_in_a_title_does_not_lock_the_question():
+    """`pedas` in "Ayam Kecap Pedas" is not a key: only the first title word is."""
+    recorder = Recorder(
+        Answer("Siap, ayam.", (AYAM_KECAP,), "pass", "ayam:9"),
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep ayam kecap pedas")
+    _discuss(state, recorder, "resep bandeng pindang serani")
+
+    chat.begin(state, "bahan pedas apa?")
+
+    # The follow-up marker "bahan" rides on the newest dish, not on the adjective.
+    assert state.request == chat.Request("bahan pedas apa?", "ikan:3")
+
+
+def test_a_dish_name_still_matches_when_it_is_not_the_newest_entry():
+    """First-word matching stays order-independent: `bandeng pindang` is bandeng
+    even after a pedas dish moved to the front."""
+    recorder = Recorder(
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+        Answer("Siap, ayam.", (AYAM_KECAP,), "pass", "ayam:9"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep bandeng pindang serani")
+    _discuss(state, recorder, "resep ayam kecap pedas")
+    assert _memory_ids(state) == ["ayam:9", "ikan:3"]
+
+    chat.begin(state, "bandeng pindang")
+
+    assert state.request == chat.Request("bandeng pindang", "ikan:3")
+
+
+@pytest.mark.parametrize("route", ["review", "block"])
+def test_a_gate_refusal_with_an_unknown_recipe_id_does_not_fill_the_memory(route):
+    """Reviewer round 6: the gate carries an id but no source, so an unknown id
+    has no title. Storing it would occupy a memory slot and move the pointer to a
+    dish the UI cannot name."""
+    state = chat.new_state()
+    chat.begin(state, "resep rendang")
+
+    chat.resolve(state, Recorder(Answer(chef.STANDARD_REPLY, (), route, "sapi:9")))
+
+    assert state.messages[-1].kind == chat.KIND_GUARDRAIL
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert state.recent_recipes == []
+
+
+def test_a_refusal_for_an_unknown_recipe_does_not_take_the_pointer():
+    """The refusal must not move the bar from the known dish to an unnamed one."""
+    state = _state_with_recipe()
+    before = [dict(entry) for entry in state.recent_recipes]
+
+    chat.begin(state, "cuaca hari ini?")
+    chat.resolve(state, Recorder(Answer(chef.STANDARD_REPLY, (), "review", "sapi:9")))
+
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
+    assert state.recent_recipes == before
+    assert chat.context_bar_visible(state) is True
+
+    chat.begin(state, "kasih tautan")
+    assert state.request == chat.Request("kasih tautan", "sapi:7")
+
+
+def test_five_refusals_for_unknown_ids_do_not_evict_a_known_recipe():
+    """Five unnamed ids used to push the real dish out of the five-slot memory."""
+    state = _state_with_recipe()
+
+    for index in range(5):
+        chat.begin(state, f"melantur {index}")
+        chat.resolve(
+            state,
+            Recorder(Answer(chef.STANDARD_REPLY, (), "review", f"asing:{index}")),
+        )
+
+    assert state.recent_recipes == [
+        {"recipe_id": "sapi:7", "title": "Rendang Daging Sapi"}
+    ]
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
+
+
+def test_context_bar_title_while_loading_follows_the_requested_recipe():
+    """Reviewer round 6: after lele -> bandeng, `lele rica rica` sends `lele:12`
+    but the bar used to render the stale bandeng title."""
+    recorder = Recorder(
+        Answer("Siap, lele.", (LELE,), "pass", "lele:12"),
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep lele rica rica kemangi")
+    _discuss(state, recorder, "resep bandeng pindang serani")
+    assert state.last_recipe_title == "Bandeng Masak Pindang Serani"
+
+    chat.begin(state, "lele rica rica")
+
+    assert state.status == chat.STATUS_LOADING
+    assert state.request == chat.Request("lele rica rica", "lele:12")
+    assert chat.context_bar_title(state) == "Lele Rica Rica Kemangi"
+
+
+def test_context_bar_title_falls_back_to_the_pointer_outside_loading():
+    state = _state_with_recipe()
+
+    assert chat.context_bar_title(state) == "Rendang Daging Sapi"
+    assert chat.context_bar_title(chat.new_state()) == ""
+
+
+def test_a_gate_refusal_on_a_followup_keeps_the_title_of_the_dish():
+    state = _state_with_recipe()
+    chat.begin(state, "berapa lama diungkepnya?")
+
+    chat.resolve(state, Recorder(Answer(chef.STANDARD_REPLY, (), "review", "sapi:7")))
+
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
+    assert state.recent_recipes == [
+        {"recipe_id": "sapi:7", "title": "Rendang Daging Sapi"}
+    ]
+
+
+# --- Reviewer round 2: Hapus sticks through discovery, two-word key, answer card ---
+
+AYAM_GEPREK = Source(
+    recipe_id="ayam:1",
+    title="Ayam Geprek",
+    source_url="https://cookpad.com/id/resep/1",
+    loves=11,
+)
+TEMPE_TAHU = Source(
+    recipe_id="tempe:4",
+    title="Tempe & Tahu Bacem",
+    source_url="https://cookpad.com/id/resep/4",
+    loves=4,
+)
+
+
+def test_hapus_stays_cancelled_across_a_discovery_turn():
+    """Rule 3: discovery forgets the pointer, not the explicit Hapus verdict.
+
+    rendang -> Hapus -> discovery -> a source question and "bahannya apa?" must
+    both send no id; a discovery answer may not clear `context_cancelled_by_user`.
+    """
+    recorder = Recorder(pass_answer(), discovery_answer())
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang daging sapi")
+    chat.clear_context(state)
+    assert state.context_cancelled_by_user is True
+
+    chat.begin(state, "masak apa yang cepat")
+    chat.resolve(state, recorder)
+    assert state.last_recipe_id is None
+    assert state.context_cancelled_by_user is True
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", None)
+
+    chat.begin(state, "bahannya apa?")
+    assert state.request == chat.Request("bahannya apa?", None)
+
+
+def test_an_answer_with_a_new_recipe_id_clears_the_hapus_flag():
+    """The sticky flag only falls when a real recipe answer arrives."""
+    recorder = Recorder(
+        pass_answer(),
+        discovery_answer(),
+        Answer("Siap. Ini ayam goreng.", (AYAM_GEPREK,), "pass", "ayam:1"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang daging sapi")
+    chat.clear_context(state)
+    chat.begin(state, "masak apa yang cepat")
+    chat.resolve(state, recorder)
+    assert state.context_cancelled_by_user is True
+
+    chat.begin(state, "resep ayam goreng")
+    chat.resolve(state, recorder)
+    assert state.last_recipe_id == "ayam:1"
+    assert state.context_cancelled_by_user is False
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", "ayam:1")
+
+
+@pytest.mark.parametrize(
+    ("discussed", "source", "question"),
+    [
+        ("resep bandeng pindang serani", BANDENG, "bandeng pindang"),
+        ("resep tahu bacem", TEMPE_TAHU, "tahu bacem"),
+        ("resep bandeng pindang serani", BANDENG, "resep bandeng pindang serani"),
+    ],
+)
+def test_two_title_words_lock_the_remembered_dish(discussed, source, question):
+    """Rule 1: at least two non-stopword title words must appear in the question."""
+    recorder = Recorder(Answer("Siap.", (source,), "pass", source.recipe_id))
+    state = chat.new_state()
+    _discuss(state, recorder, discussed)
+
+    chat.begin(state, question)
+
+    assert state.request == chat.Request(question, source.recipe_id)
+
+
+def test_one_common_title_word_does_not_lock_the_dish():
+    """`ayam` and `pedas` alone are too general to pick "Ayam Kecap Pedas"."""
+    recorder = Recorder(Answer("Siap, ayam.", (AYAM_KECAP,), "pass", "ayam:9"))
+    state = chat.new_state()
+    _discuss(state, recorder, "resep ayam kecap pedas")
+
+    chat.begin(state, "ayam")
+    assert state.request.last_recipe_id is None
+
+    chat.begin(state, "pedas")
+    assert state.request.last_recipe_id is None
+
+
+def test_resep_ayam_geprek_does_not_reuse_the_ayam_kecap_id():
+    """The second word is the key: `geprek` is absent from "Ayam Kecap Pedas"."""
+    recorder = Recorder(Answer("Siap, ayam.", (AYAM_KECAP,), "pass", "ayam:9"))
+    state = chat.new_state()
+    _discuss(state, recorder, "resep ayam kecap pedas")
+
+    chat.begin(state, "resep ayam geprek")
+
+    assert state.request == chat.Request("resep ayam geprek", None)
+
+
+# --- Known debt: two shared title words are enough to lock the dish ---
+
+
+def test_two_shared_adjectives_from_a_title_still_lock_the_dish():
+    """Known limit of rule 1, accepted for now and recorded as spec debt.
+
+    Memory `Ayam Kecap Pedas` + "kasih link ayam pedas manis dong" resolves to
+    `ayam:9` although the question names a different dish: `ayam` and `pedas`
+    are both non-stopword title words, so the two-word rule fires without
+    `kecap`. The key only widens when a title is mostly adjectives, the same
+    class of gap as the dish-name dictionary. This test pins the real width so
+    the docs cannot claim a narrower key than the code has; do not tighten the
+    rule here without changing the spec first.
+    """
+    recorder = Recorder(Answer("Siap, ayam.", (AYAM_KECAP,), "pass", "ayam:9"))
+    state = chat.new_state()
+    _discuss(state, recorder, "resep ayam kecap pedas")
+
+    prompt = "kasih link ayam pedas manis dong"
+    chat.begin(state, prompt)
+
+    assert "kecap" not in prompt  # a different dish, yet the rule still fires
+    assert state.request == chat.Request(prompt, "ayam:9")
+
+
+def test_a_new_recipe_from_a_named_request_renders_a_recipe_card():
+    """AC8: `resep ayam geprek` after "Ayam Kecap Pedas" is a new recipe card."""
+    recorder = Recorder(
+        Answer("Siap, ayam kecap.", (AYAM_KECAP,), "pass", "ayam:9"),
+        Answer("Ini ayam geprek.", (AYAM_GEPREK,), "pass", "ayam:1"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep ayam kecap pedas")
+    _discuss(state, recorder, "resep ayam geprek")
+
+    message = state.messages[-1]
+    assert message.kind == chat.KIND_RECIPE
+    assert message.title == "Ayam Geprek"
+    html = components.message_html(message)
+    assert "Berdasarkan resep" in html
+    assert "Masih merujuk" not in html
+
+
+def test_an_answer_that_ignores_the_sent_id_is_not_a_followup_card():
+    """The card follows `answer.recipe_id`: a sent hint may be overruled."""
+    state = _state_with_recipe()
+    chat.begin(state, "berapa lama diungkepnya?")
+    assert state.request == chat.Request("berapa lama diungkepnya?", "sapi:7")
+
+    chat.resolve(
+        state,
+        Recorder(Answer("Ternyata ini ayam geprek.", (AYAM_GEPREK,), "pass", "ayam:1")),
+    )
+
+    message = state.messages[-1]
+    assert message.kind == chat.KIND_RECIPE
+    assert message.title == "Ayam Geprek"
+    assert state.last_recipe_id == "ayam:1"
+    assert state.last_recipe_title == "Ayam Geprek"
+
+
+# --- Reviewer round 3 fixes: explicit recipe card, Hapus with an answer in flight ---
+
+
+def test_an_explicit_recipe_request_for_a_remembered_dish_is_not_a_followup_card():
+    """Spec:40: `KIND_FOLLOWUP` needs the answer's id *and* a question that is not
+    an explicit recipe request. Asking for the remembered rendang again is still
+    a recipe card with its heading and source, not a "Masih merujuk" label."""
+    recorder = Recorder(
+        pass_answer(),
+        pass_answer(answer="Siap. Ini rendang daging sapi."),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+    _discuss(state, recorder, "Resep rendang daging sapi")
+
+    assert recorder.calls[1] == ("Resep rendang daging sapi", "sapi:7")
+    message = state.messages[-1]
+    assert message.kind == chat.KIND_RECIPE
+    assert message.title == "Rendang Daging Sapi"
+    html = components.message_html(message)
+    assert "rq-recipe-title" in html
+    assert "Berdasarkan resep" in html
+    assert "Masih merujuk" not in html
+
+
+def test_hapus_during_a_followup_lets_a_new_answer_set_its_own_context():
+    """Reviewer round 3: rendang -> follow-up -> Hapus -> the answer names `ayam:1`.
+
+    Hapus deletes the old recipe, not the answer that has not landed yet. A
+    different id is new information, so it may take the deleted dish's place and
+    the next source question rides on the chicken.
+    """
+    ayam = Source("ayam:1", "Ayam Geprek", "https://cookpad.com/id/resep/1", 11)
+    recorder = Recorder(
+        pass_answer(),
+        Answer("Ini ayam geprek.", (ayam,), "pass", "ayam:1"),
+        Answer("Ini tautannya.", (ayam,), "pass", "ayam:1"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+    chat.begin(state, "berapa lama diungkepnya?")
+    chat.clear_context(state)
+
+    chat.resolve(state, recorder)
+
+    message = state.messages[-1]
+    assert message.kind == chat.KIND_RECIPE
+    assert message.title == "Ayam Geprek"
+    assert state.last_recipe_id == "ayam:1"
+    assert state.last_recipe_title == "Ayam Geprek"
+    assert state.context_cancelled_by_user is False
+    assert chat.context_bar_visible(state) is True
+    assert _memory_ids(state) == ["ayam:1", "sapi:7"]
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", "ayam:1")
+
+
+def test_hapus_during_a_followup_keeps_the_deleted_id_out_when_the_answer_names_it():
+    """The other half of the round-3 contract: the cancelled id stays blocked.
+
+    A follow-up in flight answers with the dish the user just deleted; the memory
+    keeps it, but the pointer and the memory fallback stay off.
+    """
+    recorder = Recorder(pass_answer(), pass_answer())
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang")
+    chat.begin(state, "berapa lama diungkepnya?")
+    chat.clear_context(state)
+
+    chat.resolve(state, recorder)  # this answer still names sapi:7
+
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert state.context_cancelled_by_user is True
+    assert _memory_ids(state) == ["sapi:7"]
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", None)
+
+
+# --- OpenCode reviewer round 4: REVIEW keeps the title, source-only fallback ---
+
+
+@pytest.mark.parametrize("route", ["review", "block"])
+def test_a_gate_refusal_after_discovery_keeps_the_remembered_title_and_the_bar(route):
+    """A REVIEW/BLOCK answer carries the id but no source, so it must not erase
+    the title the memory already knows for that dish.
+
+    Reviewer sequence: rendang -> discovery empties the pointer -> the source
+    question falls back to `recent_recipes[0]` -> the gate refuses with the same
+    id. The bar and the memory entry must both keep "Rendang Daging Sapi", or
+    the next "rendang daging" no longer matches rule 1.
+    """
+    recorder = Recorder(
+        pass_answer(),
+        discovery_answer(),
+        Answer(chef.STANDARD_REPLY, (), route, "sapi:7"),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang daging sapi")
+    _discuss(state, recorder, "masak apa yang cepat")
+    assert state.last_recipe_id is None
+
+    chat.begin(state, "kasih link source postingannya")
+    assert state.request == chat.Request("kasih link source postingannya", "sapi:7")
+    chat.resolve(state, recorder)
+
+    assert state.messages[-1].kind == chat.KIND_GUARDRAIL
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
+    assert chat.context_bar_visible(state) is True
+    assert state.recent_recipes == [
+        {"recipe_id": "sapi:7", "title": "Rendang Daging Sapi"}
+    ]
+
+    chat.begin(state, "rendang daging")
+    assert state.request == chat.Request("rendang daging", "sapi:7")
+
+
+def test_a_nya_word_after_discovery_does_not_read_the_memory_back():
+    """Rule 3: the `recent_recipes[0]` fallback belongs to source questions only.
+
+    "Nanya ..." contains `nya`, so `should_use_context` is True, but it is not a
+    source reference and the pointer is gone after discovery; it must send no id.
+    """
+    recorder = Recorder(pass_answer(), discovery_answer())
+    state = chat.new_state()
+    _discuss(state, recorder, "resep rendang daging sapi")
+    _discuss(state, recorder, "masak apa yang cepat")
+    assert state.last_recipe_id is None
+
+    prompt = "Nanya dong, makanan buat sarapan apa ya?"
+    chat.begin(state, prompt)
+
+    assert state.request == chat.Request(prompt, None)
+
+    chat.begin(state, "bahannya apa?")
+    assert state.request == chat.Request("bahannya apa?", None)
+
+
+def test_the_ui_reuses_the_answer_tokenizer_instead_of_a_copy():
+    """One tokenizer: `ui.state` imports `rag.answer.words` and keeps no copy."""
+    assert chat.words is words
+    assert not hasattr(chat, "_tokens")

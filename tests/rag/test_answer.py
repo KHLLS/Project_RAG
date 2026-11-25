@@ -14,7 +14,9 @@ from rag.answer import (
     ROUTE_REVIEW,
     answer,
     is_discovery,
+    is_source_reference,
     should_use_context,
+    words,
 )
 from rag.db import DatabaseError
 from rag.embed import EmbeddingIncompleteError
@@ -305,6 +307,12 @@ def test_no_length_cap_symbol_remains_in_the_source():
     assert hits == []
 
 
+def test_words_is_the_public_tokenizer_for_the_ui():
+    """The UI imports this instead of keeping its own `_tokens` copy."""
+    assert words("Rendang, Daging Sapi!") == ["rendang", "daging", "sapi"]
+    assert words("") == []
+
+
 def test_answer_is_capped_at_200_words():
     long_reply = " ".join(f"kata{i}" for i in range(260))
     _, stubs = _stubs(None, reply=long_reply)
@@ -356,6 +364,161 @@ def test_follow_up_keeps_last_recipe_context(question):
 
     assert calls["retrieve"] == [{"query": question, "recipe_id": "tahu:1"}]
     assert result.recipe_id == "tahu:1"
+
+
+def test_source_reference_keeps_the_recipe_on_the_table():
+    """AC1: "resep aslinya" points at the recipe being discussed, not a new one."""
+    question = "kasih link source postingannya dong gw mau liat resep aslinya"
+    calls, stubs = _stubs(None, recipes=[recipe("ikan:303", "Bandeng masak pindang serani")])
+
+    result = answer(question, last_recipe_id="ikan:303", **stubs)
+
+    assert should_use_context(question) is True
+    assert calls["retrieve"] == [{"query": question, "recipe_id": "ikan:303"}]
+    assert result.recipe_id == "ikan:303"
+
+
+def test_bare_link_word_does_not_keep_context_for_a_named_recipe():
+    """Only the inflected source forms override; "kasih link resep ayam goreng" is new."""
+    calls, stubs = _stubs(None, recipes=[recipe("sapi:7", "Rendang Sapi")])
+
+    answer("kasih link resep ayam goreng", last_recipe_id="ikan:303", **stubs)
+
+    assert calls["retrieve"] == [
+        {"query": "kasih link resep ayam goreng", "recipe_id": None}
+    ]
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("kasih tautan", True),
+        ("kasih link ayam goreng", False),
+        ("kasih link resep ayam goreng", False),
+        ("kasih link source postingannya dong gw mau liat resep aslinya", True),
+        ("sumbernya resep ayam goreng dong", False),
+        ("", False),
+    ],
+)
+def test_is_source_reference_truth_table(question, expected):
+    """The single predicate the UI imports, so no second marker table exists."""
+    assert is_source_reference(question) is expected
+
+
+def test_new_recipe_after_sumbernya_does_not_reuse_the_last_recipe():
+    """Reviewer evidence: `sumbernya resep ayam goreng dong` names a new dish."""
+    question = "sumbernya resep ayam goreng dong"
+    calls, stubs = _stubs(None, recipes=[recipe("ayam:42", "Ayam Goreng")])
+
+    result = answer(question, last_recipe_id="sapi:7", **stubs)
+
+    assert should_use_context(question) is False
+    assert calls["retrieve"] == [{"query": question, "recipe_id": None}]
+    assert result.recipe_id == "ayam:42"
+
+
+def test_bare_tautan_keeps_the_recipe_on_the_table():
+    """After bandeng, "kasih tautan" asks for bandeng's link, not a new dish."""
+    calls, stubs = _stubs(None, recipes=[recipe("ikan:303", "Bandeng masak pindang serani")])
+
+    answer("kasih tautan", last_recipe_id="ikan:303", **stubs)
+
+    assert should_use_context("kasih tautan") is True
+    assert calls["retrieve"] == [{"query": "kasih tautan", "recipe_id": "ikan:303"}]
+
+
+def test_remembered_dish_name_from_the_ui_is_retrieved_by_id():
+    """UI resolves "bandeng pindang" from its memory and sends `ikan:303`.
+
+    The seam must not throw that id away: no marker in the question, so a
+    marker table alone classifies it as a fresh lookup and the answer comes back
+    empty. `should_use_context` stays as the fallback, not the only rule.
+    """
+    question = "bandeng pindang"
+    calls, stubs = _stubs(None, recipes=[recipe("ikan:303", "Bandeng masak pindang serani")])
+
+    result = answer(question, last_recipe_id="ikan:303", **stubs)
+
+    assert calls["retrieve"] == [{"query": question, "recipe_id": "ikan:303"}]
+    assert result.route == ROUTE_PASS
+    assert result.recipe_id == "ikan:303"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "resep ayam goreng",
+        "kasih link ayam goreng",
+        "sumbernya resep ayam goreng dong",
+    ],
+)
+def test_new_recipe_or_named_dish_still_beats_the_ui_id(question):
+    """An explicit id is a hint, not a force: a new dish must win over it."""
+    calls, stubs = _stubs(None, recipes=[recipe("ayam:42", "Ayam Goreng")])
+
+    result = answer(question, last_recipe_id="ikan:303", **stubs)
+
+    assert calls["retrieve"] == [{"query": question, "recipe_id": None}]
+    assert result.recipe_id == "ayam:42"
+
+
+def test_bare_source_question_still_honours_the_ui_id():
+    """`kasih tautan` names no dish, so the source predicate keeps the context."""
+    question = "kasih tautan"
+    calls, stubs = _stubs(None, recipes=[recipe("ikan:303", "Bandeng masak pindang serani")])
+
+    result = answer(question, last_recipe_id="ikan:303", **stubs)
+
+    assert calls["retrieve"] == [{"query": question, "recipe_id": "ikan:303"}]
+    assert result.recipe_id == "ikan:303"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "beri link",
+        "kirim tautan",
+        "tampilkan tautan",
+    ],
+)
+def test_plain_imperatives_are_source_requests(question):
+    """Spec rule 2 lists beri/kirim/tampilkan next to kasih/minta/tolong."""
+    assert is_source_reference(question) is True
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "beri link ayam goreng",
+        "kirim tautan resep ayam goreng",
+        "tampilkan tautan ayam goreng",
+    ],
+)
+def test_plain_imperatives_do_not_weaken_a_named_dish(question):
+    """The added request words must not turn a named dish into a follow-up."""
+    assert is_source_reference(question) is False
+
+
+def test_source_predicate_shares_the_public_tokenizer():
+    """One tokenizer: `is_source_reference` splits exactly like `words()`.
+
+    The old local `text.split()` + `strip()` kept "link-nya" whole and dropped
+    "(link)" on its brackets. `words()` makes punctuation (hyphen, brackets) a
+    separator, so both forms are tokenised the same way as a plain "link".
+    """
+    assert words("link-nya") == ["link", "nya"]
+    assert words("(link)") == ["link"]
+    # "(link)" is the bare source form now that the bracket is a separator.
+    assert is_source_reference("(link)") is True
+    # "link-nya" splits into link + nya; "nya" is continuation vocabulary, not a
+    # request word, so the bare rule cannot claim it. `should_use_context` keeps
+    # the recipe through `_CONTEXT_MARKERS`, which is where "nya" belongs.
+    assert is_source_reference("link-nya") is False
+    assert should_use_context("link-nya") is True
+    # No dish is named, so the id from the UI is still honoured end to end.
+    calls, stubs = _stubs(None, recipes=[recipe("ikan:303", "Bandeng masak pindang serani")])
+    answer("link-nya", last_recipe_id="ikan:303", **stubs)
+    assert calls["retrieve"] == [{"query": "link-nya", "recipe_id": "ikan:303"}]
 
 
 def test_fast_recipe_request_uses_normal_retrieval_not_last_recipe():
@@ -440,6 +603,7 @@ def test_bahan_rendang_is_a_known_context_boundary():
     [
         ("resep rendang", False),
         ("Resep rendang daging sapi", False),
+        ("resep rendang cepat", False),
         ("cara bikin rendang", False),
         ("gimana bikin rendang empuk?", False),
         ("bagaimana membuat rendang", False),
@@ -450,6 +614,10 @@ def test_bahan_rendang_is_a_known_context_boundary():
         ("langkah selanjutnya?", True),
         ("itu tadi pakai santan?", True),
         ("takaran santannya?", True),
+        ("kasih link source postingannya dong gw mau liat resep aslinya", True),
+        ("kasih link ayam goreng", False),
+        ("kasih link resep ayam goreng", False),
+        ("sumbernya resep ayam goreng dong", False),
         ("", False),
     ],
 )

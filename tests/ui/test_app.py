@@ -20,6 +20,7 @@ app_testing = pytest.importorskip("streamlit.testing.v1")
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = str(ROOT / "ui" / "app.py")
+APP_SOURCE = (ROOT / "ui" / "app.py").read_text(encoding="utf-8")
 
 
 @pytest.fixture
@@ -219,6 +220,28 @@ def test_a_raising_seam_is_rendered_as_the_error_panel(monkeypatch):
     state = session_state(at)
     assert state.status == chat.STATUS_ERROR
     assert state.messages[-1].text == chef.ERROR_REPLY
+
+
+def test_thread_container_keeps_autoscroll_and_lets_css_own_the_visual_height():
+    """Autoscroll needs `height` in the proto; the CSS still decides the pixels.
+
+    Streamlit 1.67 turns `autoscroll` on only when the container proto has a
+    `pixelHeight`, and the CSS `.st-key-thread{height:calc(100vh - 322px)!important}`
+    then wins the visual layout. Dropping `height` (the 560 fix) silently killed
+    autoscroll, so lock both halves: the proto value and the flag.
+    """
+    assert (
+        'st.container(key="thread", border=False, autoscroll=True, height=322)'
+        in APP_SOURCE
+    )
+    assert "height=560" not in APP_SOURCE
+
+
+def test_context_bar_renders_the_title_of_the_pending_turn_not_the_raw_field():
+    """Reviewer round 6: `_context_bar` must read the request-aware helper, or a
+    loading follow-up on a remembered dish shows the previous dish's title."""
+    assert "components.context_bar_html(chat.context_bar_title(state))" in APP_SOURCE
+    assert "context_bar_html(state.last_recipe_title" not in APP_SOURCE
 
 
 def test_no_streamlit_exception_on_any_state(harness):

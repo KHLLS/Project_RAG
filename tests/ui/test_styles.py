@@ -10,26 +10,29 @@ from ui import styles
 ROOT = Path(__file__).resolve().parents[2]
 
 CHAT_INPUT = '[data-testid="stChatInput"]'
-CHAT_INPUT_TEXTAREA_FOCUS = f"{CHAT_INPUT} textarea:focus-visible"
-CHAT_INPUT_WRAPPER_FOCUS = f"{CHAT_INPUT} > div > div:has(textarea:focus-visible)"
-FOCUS_RULE = re.compile(
-    r"^[ \t]*([^\n{}]*:focus-visible[^\n{}]*)\{([^{}]*)\}", re.MULTILINE
-)
-VISIBLE_RING = re.compile(r"outline:(?!none|0;|0!|0\})")
+CHAT_INPUT_DIV = f"{CHAT_INPUT} > div"
+CHAT_INPUT_INNER = f"{CHAT_INPUT} > div > div"
+CHAT_INPUT_TEXTAREA = f"{CHAT_INPUT} textarea"
+CHAT_INPUT_TEXTAREA_FOCUS = f"{CHAT_INPUT_TEXTAREA}:focus-visible"
+CHAT_INPUT_SUBMIT = '[data-testid="stChatInputSubmitButton"]'
+CHAT_INPUT_SUBMIT_FOCUS = f"{CHAT_INPUT_SUBMIT}:focus-visible"
+THREAD = ".st-key-thread,div.st-key-thread"
+BASE_CSS = re.sub(r"@media[^{]*\{(?:[^{}]|\{[^{}]*\})*\}", "", styles.CSS)
 
 
-def _rule(selector: str) -> str:
-    """Declarations of the one rule whose selector starts the line with `selector`."""
-    matches = re.findall(r"^[ \t]*" + re.escape(selector) + r"\{([^{}]*)\}", styles.CSS, re.MULTILINE)
+def _rule(selector: str, css: str = BASE_CSS) -> str:
+    """Declarations of the one base-sheet rule whose selector starts the line."""
+    matches = re.findall(r"^[ \t]*" + re.escape(selector) + r"\{([^{}]*)\}", css, re.MULTILINE)
     assert len(matches) == 1, f"expected exactly one rule for {selector!r}, found {len(matches)}"
     return " ".join(matches[0].split())
 
 
-def _focus_rules() -> dict[str, str]:
-    return {
-        selector.strip(): " ".join(body.split())
-        for selector, body in FOCUS_RULE.findall(styles.CSS)
-    }
+def _grouped_rule(*selectors: str) -> str:
+    """Declarations of one rule shared by several selectors on separate lines."""
+    pattern = r"^[ \t]*" + r",\s*".join(re.escape(selector) for selector in selectors) + r"\{([^{}]*)\}"
+    matches = re.findall(pattern, styles.CSS, re.MULTILINE)
+    assert len(matches) == 1, f"expected one grouped rule for {selectors!r}, found {len(matches)}"
+    return " ".join(matches[0].split())
 
 DESIGN_COLORS = {
     "ground": "#F6F4EE",
@@ -85,6 +88,77 @@ def test_streamlit_theme_matches_the_tokens():
     assert 'showErrorDetails = "none"' in config
 
 
+def test_thread_height_is_one_css_source_of_truth():
+    body = _rule(THREAD)
+
+    assert "height:calc(100vh - 322px)!important" in body
+    assert "min-height:300px" in body
+    assert "flex:0 0 auto!important" in body
+    assert "overflow-y:auto" in body
+
+
+def test_thread_height_does_not_regress_to_360():
+    assert "calc(100vh - 360px)" not in styles.CSS
+
+
+def test_thread_measured_pixels_are_not_python_constants():
+    source = (ROOT / "ui" / "styles.py").read_text(encoding="utf-8")
+
+    assert "578" not in source
+    assert "362" not in source
+
+
+def test_composer_wrappers_are_transparent():
+    for selector in (CHAT_INPUT, CHAT_INPUT_DIV):
+        body = _rule(selector)
+        assert "background:transparent" in body
+        assert "border:0" in body
+        assert "box-shadow:none" in body
+        assert "padding:0" in body
+
+    body = _rule(CHAT_INPUT_INNER)
+    assert "background:transparent" in body
+    assert "border:0" in body
+    assert "border-radius:0" in body
+    assert "box-shadow:none" in body
+    assert "min-height:48px" in body
+    assert "padding:0" in body
+    assert "gap:var(--rq-s3)" in body
+
+
+def test_inner_composer_does_not_paint_beige_again():
+    assert "var(--rq-ground)" not in _rule(CHAT_INPUT_INNER)
+
+
+def test_beige_lives_on_the_textarea_only():
+    body = _rule(CHAT_INPUT_TEXTAREA)
+
+    assert "background:var(--rq-ground)" in body
+    assert "color:var(--rq-ink)" in body
+    assert "border:0" in body
+    assert "border-radius:var(--rq-r)" in body
+    assert "font-size:16px" in body
+    assert "min-height:48px" in body
+    assert "max-height:48px" in body
+    assert "padding:var(--rq-s3) var(--rq-s4)" in body
+
+
+def test_submit_button_is_the_green_action():
+    body = _rule(CHAT_INPUT_SUBMIT)
+
+    assert "background:var(--rq-accent)" in body
+    assert "color:var(--rq-surface)" in body
+    assert "border:0" in body
+    assert "border-radius:var(--rq-r)" in body
+    assert "height:48px" in body
+    assert "min-height:48px" in body
+    assert "padding:0 var(--rq-s6)" in body
+
+
+def test_dock_keeps_the_surface_background():
+    assert '[data-testid="stBottom"]{background:var(--rq-surface);}' in styles.CSS
+
+
 def test_global_focus_ring_still_covers_keyboard_buttons():
     """The composer fix must not cost every other control its visible ring."""
     body = _rule(":focus-visible")
@@ -93,39 +167,25 @@ def test_global_focus_ring_still_covers_keyboard_buttons():
     assert "outline-offset:2px!important" in body
 
 
-def test_chat_textarea_does_not_draw_a_second_ring():
-    body = _rule(CHAT_INPUT_TEXTAREA_FOCUS)
+def test_composer_focus_is_painted_on_the_controls():
+    body = _grouped_rule(CHAT_INPUT_TEXTAREA_FOCUS, CHAT_INPUT_SUBMIT_FOCUS)
 
-    # Beats the global `:focus-visible` rule: later, more specific, and important.
-    assert "!important" in body
-    assert "outline:none!important" in body or "outline:0!important" in body
-    assert "box-shadow:none!important" in body
+    assert "outline:3px solid var(--rq-accent)!important" in body
+    assert "outline-offset:2px!important" in body
 
 
-def test_chat_wrapper_keeps_the_single_pill_shaped_ring():
-    body = _rule(CHAT_INPUT_WRAPPER_FOCUS)
-
-    assert "outline:3px solid var(--rq-accent)" in body
-    assert "outline-offset:2px" in body
+def test_textarea_does_not_suppress_its_focus_ring():
+    assert "outline:none" not in styles.CSS
+    assert f"{CHAT_INPUT_TEXTAREA_FOCUS}{{outline:none" not in styles.CSS
 
 
-def test_exactly_one_element_in_the_composer_draws_the_ring():
-    """Acceptance criterion: one green outline on screen while the composer is focused.
+def test_wrapper_is_not_painted_as_a_second_focus_ring():
+    assert ":has(textarea:focus-visible)" not in styles.CSS
 
-    The global rule reaches the textarea too, so the only way to keep one ring is for
-    every other composer focus rule to paint no outline and for the textarea rule to
-    outrank the global one.
-    """
-    rules = _focus_rules()
 
-    assert VISIBLE_RING.search(rules[":focus-visible"])
+def test_composer_stacks_at_420px():
+    mobile = styles.CSS.split("@media (max-width:420px)", 1)[1]
 
-    second_rings = [
-        selector
-        for selector, body in rules.items()
-        if CHAT_INPUT in selector
-        and selector != CHAT_INPUT_WRAPPER_FOCUS
-        and VISIBLE_RING.search(body)
-    ]
-    assert second_rings == [], second_rings
-    assert "!important" in rules[CHAT_INPUT_TEXTAREA_FOCUS]
+    assert "flex-direction:column" in mobile
+    assert "align-items:stretch" in mobile
+    assert f"{CHAT_INPUT_SUBMIT}{{width:100%;justify-content:center;}}" in mobile

@@ -4,7 +4,7 @@ One surface, eight states. The whole page re-runs on any widget event, so the
 shared resource rule is: `rag.answer.answer` is reached only through the queued
 request in `ui.state` — a plain re-run never calls it. Run with:
 
-    streamlit run ui/app.py
+    python run_streamlit.py
 """
 
 from __future__ import annotations
@@ -75,13 +75,19 @@ def _context_bar(state: chat.ChatState) -> None:
     with st.container(key="ctx"):
         left, right = st.columns([1, 0.14], vertical_alignment="center", gap="small")
         with left:
-            st.html(components.context_bar_html(state.last_recipe_title or ""))
+            st.html(components.context_bar_html(chat.context_bar_title(state)))
         with right:
             st.button("Hapus", key="clear-ctx", on_click=_clear_context)
 
 
 def _thread(state: chat.ChatState) -> None:
-    with st.container(key="thread", height=560, border=False, autoscroll=True):
+    # `height` is not the visual height: CSS owns that (`styles.py`, formula
+    # `calc(100vh - 322px)` with `!important`). Streamlit 1.67 only turns
+    # `autoscroll` on when the proto carries `pixelHeight`, and it refuses before
+    # the frontend sees the key, so the value must exist. 322 is chosen to match
+    # the formula's constant, not to size the box. See the regression test in
+    # `tests/ui/test_app.py`.
+    with st.container(key="thread", border=False, autoscroll=True, height=322):
         if state.conversation_empty:
             st.html(components.welcome_html())
             _suggestions(chat.SUGGESTIONS)

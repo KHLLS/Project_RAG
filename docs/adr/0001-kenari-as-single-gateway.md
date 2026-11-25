@@ -1,7 +1,8 @@
 # 0001 Kenari sebagai satu gateway untuk koki dan guardrail
 
-**Status:** accepted
+**Status:** superseded — lihat ADR 0003 (koki) dan ADR 0004 (guardrail)
 **Tanggal:** 2026-11-24
+**Catatan:** 25 Nov koki pindah ke OpenCode Go dan guardrail pindah ke `jev-1.14` pada OpenCode Go. ADR ini dicatat sebagai asal keputusan System One, bukan konfigurasi aktif.
 
 ## Context
 

@@ -33,9 +33,9 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 | Orkestrasi | LangChain (Python) |
 | Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 dim, L2, 128 token |
 | Vector store | PostgreSQL + pgvector, cosine, HNSW |
-| LLM koki | model `deepseek-v4-1-flash` lewat Kenari chat completions (`OPEN-1`) |
-| Guardrail | System One `clef:free` lewat Kenari (`OPEN-2`, `OPEN-3`) |
-| UI | Streamlit (belum ditulis; menunggu sprint 2) |
+| LLM koki | model `deepseek-v4.1-flash` lewat OpenCode Go chat completions (`OPEN-1`, ADR 0003) |
+| Guardrail | System One `jev-1.14` lewat OpenCode Go (`OPEN-2`, `OPEN-3`, ADR 0004) |
+| UI | Streamlit di `ui/`; jalankan lewat `python run_streamlit.py` agar `.env` dimuat sebelum pemanasan embedding |
 | Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |
 | Data prep | Python stdlib `csv` + Kaggle CLI |
 
@@ -46,10 +46,12 @@ Container proyek ini bernama `nlp-pgvector`, image `pgvector/pgvector:pg17`, por
 Aplikasi membaca alamat database dari variabel environment `PG_DSN`. Nilainya dibuat saat container dibuat dan sengaja tidak ditulis ke repo, README, atau chat. Bila environment hilang, pemilik bisa membuat ulang container dengan variabel `POSTGRES_PASSWORD` pilihan sendiri lalu mengekspor `PG_DSN` dengan user, host, port, dan nama database yang sama.
 
 ```bash
-export PG_DSN='postgresql://nlp:<password>@127.0.0.1:5433/nlp_recipes?sslmode=disable'
+export PG_DSN='postgresql://nlp:[REDACTED]@127.0.0.1:5433/nlp_recipes?sslmode=disable'
 ```
 
 Jangan menaruh `<password>` asli di file yang masuk git.
+
+Salin `.env.example` ke `.env` lalu isi nilai lokal Anda di sana. Untuk menyalakan UI dengan pemanasan embedding, jalankan `python run_streamlit.py`. Perintah `streamlit run ui/app.py` langsung tidak memuat `.env` ke `os.environ`, jadi pemanasan tidak aktif.
 
 ## Gerbang
 
@@ -60,4 +62,4 @@ Jangan menaruh `<password>` asli di file yang masuk git.
 
 UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
 
-Prasyarat lingkungan sudah terisi: `PG_DSN` ada di environment sesi kerja, `KENARI_API_KEY` dan `KENARI_BASE_URL` ada di `.env` yang di-`gitignore`. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter dan TypeSafe sudah dibatalkan; lihat `docs/adr/0001-kenari-as-single-gateway.md`.
+Prasyarat lingkungan sudah terisi: `PG_DSN` ada di environment sesi kerja, dan `OPENCODE_API_KEY` ada di `.env` yang di-`gitignore`. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter, TypeSafe, dan Kenari sudah dibatalkan; lihat `docs/adr/0003-opencode-go-chef-gateway.md` dan `docs/adr/0004-jev-systemone-guardrail.md`.
