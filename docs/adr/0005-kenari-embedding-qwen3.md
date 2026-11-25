@@ -8,7 +8,7 @@
 
 ADR 0001 sempat menjadikan Kenari satu gateway untuk semua model, lalu ADR 0003/0004 memindahkan koki dan guardrail ke OpenCode Go. Embedding tetap lokal: `paraphrase-multilingual-MiniLM-L12-v2`, 384 dimensi. Model itu memuat bobot `17 detik` pada proses baru dan menahan sekitar `1 GB` memori; pemanasan hanya memindahkan biaya ke latar belakang.
 
-Pemilik 26 Nov 2026 meminta embedding memakai `qwen3-embedding-0.6b` lewat API Kenari, bukan model lokal, karena pemuatan lokal lambat. Probe langsung: HTTP 200, 1024 dimensi, norm 1.0; median query `0,742 detik`; batch 64 `3,693 detik`; koleksi 29.610 chunk.
+Pemilik 26 Nov 2026 meminta embedding memakai `qwen3-embedding-0.6b` lewat API Kenari, bukan model lokal, karena pemuatan lokal lambat. Ini override jadwal `pm` yang menaruh kolom bayangan di W50 mulai 30 Nov 2026; pemilik meminta pekerjaan itu 26 Nov. Probe langsung: HTTP 200, 1024 dimensi, norm 1.0; median query `0,742 detik`; batch 64 `3,693 detik`; koleksi 29.610 chunk.
 
 ## Decision
 

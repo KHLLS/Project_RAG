@@ -1,6 +1,6 @@
 # Embedding Qwen3 0.6B lewat API Kenari
 
-status: implemented 26 Nov 2026 — kolom bayangan, backfill 29.610 chunk, dan indeks HNSW 005 sudah aktif; recall 19/25 = 0,76, G1 p50 0,461 detik, G2 p50 1,101 detik. `NOT NULL` 006 ditahan sampai review independen dan satu siklus evaluasi; review independen belum ada.
+status: implemented 26 Nov 2026 atas **override pemilik** — `pm` menaruh kolom bayangan di W50 mulai 30 Nov 2026, tetapi pemilik meminta migrasi dikerjakan 26 Nov; kolom bayangan, backfill 29.610 chunk, dan indeks HNSW 005 sudah aktif; recall 19/25 = 0,76, G1 p50 0,461 detik, G2 p50 1,101 detik. `NOT NULL` 006 ditahan sampai review independen dan satu siklus evaluasi; review independen belum ada.
 owner: lead
 created: 2026-11-26
 related: docs/adr/0005-kenari-embedding-qwen3.md, docs/specs/rag-chef-resep-indonesia.md, docs/specs/streaming-jawaban-asisten-resep.md

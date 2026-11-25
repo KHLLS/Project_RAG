@@ -1,6 +1,6 @@
 # Streaming Jawaban Asisten Resep
 
-status: shipped untuk bagian SQL hybrid (reviewer putaran keempat `Verdict: ship`, commit lokal; merge menunggu pemilik); bagian UI streaming diimplementasikan atas instruksi langsung pemilik 26 Nov 2026, termasuk perbaikan satu bubble dan format markdown saat menulis; `572 passed`, menunggu review independen (owner `frontend`, fence 5 berkas)
+status: approved untuk bagian UI streaming (scope `pm` 26 Nov 2026, W49/Sprint 2, P1, owner `frontend`, fence `ui/state.py`, `ui/app.py`, `ui/styles.py`, `ui/components.py`, `tests/ui/`; implementasi dan tes sudah ada, review independen belum keluar); bagian SQL hybrid shipped (reviewer putaran keempat `Verdict: ship`, commit lokal; merge menunggu pemilik)
 owner: lead
 created: 2026-11-25
 related: docs/specs/rag-chef-resep-indonesia.md, docs/specs/session-memory-chat-ui.md, docs/adr/0003-opencode-go-chef-gateway.md, docs/adr/0004-jev-systemone-guardrail.md
@@ -34,7 +34,7 @@ Keputusan ini mengambil opsi aman: teks model tidak boleh tampil sebelum dinilai
 
 ## Keputusan pemilik 26 Nov 2026 — UI streaming dikerjakan
 
-- Permintaan langsung pemilik: output AI belum stream; jawaban harus muncul bertahap agar tidak menunggu paragraf terakhir. `docs/sprint/2026-W49.md` mencatat keputusan `pm` 26 Nov yang memasukkan UI streaming ke W49; log wrapper `ask pm` pada sesi ini kosong, jadi catatan sprint dipakai sebagai konteks dan **bukan** bukti kutipan baru. Instruksi pemilik adalah dasar kerja yang mengikat.
+- Permintaan langsung pemilik: output AI belum stream; jawaban harus muncul bertahap agar tidak menunggu paragraf terakhir. `docs/sprint/2026-W49.md` mencatat keputusan `pm` 26 Nov yang memasukkan UI streaming ke W49 (koreksi `@session:pm/local-c94e9d41ccf742dcb574f2eb498860a9af462201a5c10203b61084681c80489f`); instruksi pemilik adalah dasar kerja yang mengikat.
 - Premis 25 Nov "reviewer paket memori/visual masih `fix dulu`" sudah tidak berlaku: `docs/PROGRESS.md:376` mencatat reviewer final `proc_984729aadfe7` **`Verdict: ship`**, enam temuan lama tertutup, dan gerbang `frontend` dinyatakan terbuka. Paket itu ada di commit `31c24fa`; `git status --short ui/ tests/ui/` bersih sebelum lane mulai.
 - UI streaming masuk W49/Sprint 2, P1, owner `frontend`, fence `ui/state.py`, `ui/app.py`, `ui/styles.py`, `ui/components.py`, `tests/ui/`. Tanpa `NEEDS: ai-eng`: `answer()` tetap satu panggilan per giliran dan mengembalikan teks final yang sudah lolos gerbang.
 - DoD memakai angka desain: state `progress` tampil sebelum `answer()` kembali; caret 2×18px lalu hilang setelah segmen terakhir; kontras terburuk 6,31:1; `thread` `clientHeight` 578px @1440×900 dan `scrollWidth < viewport` @390×844; nol karakter jawaban di DOM pada `REVIEW`/`BLOCK`; autoscroll hanya bila jarak awal ≤24px dari dasar; `height=322` dan `calc(100vh - 322px)!important` tidak berubah; `autoscroll=True` tetap; nol dependency baru; `prefers-reduced-motion` membuat titik dan caret statis.
