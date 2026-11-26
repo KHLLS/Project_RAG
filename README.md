@@ -53,6 +53,45 @@ Jangan menaruh `<password>` asli di file yang masuk git.
 
 Salin `.env.example` ke `.env` lalu isi nilai lokal Anda di sana. Embedding memakai API Kenari: isi `KENARI_BASE_URL`, `KENARI_API_KEY`, dan opsional `KENARI_EMBEDDING_MODEL` (default `qwen3-embedding-0.6b`). Untuk menyalakan UI, jalankan `python run_streamlit.py`; launcher memuat `.env` sebelum aplikasi dan tetap menyiapkan klien embedding di latar belakang, tanpa memuat bobot lokal. Perintah `streamlit run ui/app.py` langsung tidak memuat `.env` ke `os.environ`, jadi konfigurasi embedding tidak aktif.
 
+## Cara Menjalankan (Docker + Lokal)
+
+1. Clone repository dan masuk ke foldernya:
+
+```bash
+git clone https://github.com/KHLLS/Project_RAG.git
+cd Project_RAG
+```
+
+2. Salin `.env.example` menjadi `.env`, lalu isi `OPENCODE_API_KEY`, `KENARI_API_KEY`, dan `KENARI_BASE_URL` (serta `POSTGRES_PASSWORD`/`PG_DSN` bila diubah).
+
+3. Nyalakan database `pgvector` via Docker Compose (otomatis me-pull image `pgvector/pgvector:pg17` jika belum ada dan menjalankan migrasi `001`–`005`):
+
+```bash
+docker compose up -d
+```
+
+4. Siapkan environment Python dan muat data resep ke database:
+
+```bash
+python -m venv .venv
+pip install -r requirements.txt
+# letakkan CSV dataset di data/raw/ lalu jalankan:
+python -m ingest.load
+python -m scripts.backfill_qwen_embedding
+```
+
+5. Jalankan aplikasi Streamlit secara lokal:
+
+```bash
+python run_streamlit.py
+```
+
+Atau jalankan aplikasi + database sekaligus di Docker:
+
+```bash
+docker compose --profile app up -d
+```
+
 ## Gerbang
 
 1. `pm` mengisi scope → `scoped` (sudah).
