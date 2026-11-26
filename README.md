@@ -2,7 +2,7 @@
 
 Prototype chatbot RAG untuk resep masakan rumahan Indonesia. Judul riset: **Implementing RAG with LangChain and pgvector for Indonesian Home Cooking Recipes**.
 
-Status: **designed** — scope `pm` dan desain `uiux` sudah terisi, kode aplikasi belum ditulis. Lihat `docs/specs/rag-chef-resep-indonesia.md` sebagai satu-satunya sumber kebenaran.
+Status: **active / implemented** — ingestion, retrieval hibrida, guardrail System One, orkestrasi `langchain-core`, dan UI Streamlit sudah berjalan (lihat `docs/specs/rag-chef-resep-indonesia.md` dan `docs/adr/`).
 
 ## Data
 
@@ -30,18 +30,18 @@ Full Python untuk kode aplikasi. Yang bukan Python hanya layanan eksternal.
 
 | Lapisan | Pilihan |
 |---|---|
-| Orkestrasi | LangChain (Python) |
-| Embedding | `qwen3-embedding-0.6b` lewat API Kenari `/embeddings`, 1024 dim, L2, batch 64 |
-| Vector store | PostgreSQL + pgvector, cosine, HNSW |
+| Orkestrasi | LangChain (`langchain-core` LCEL: `BaseRetriever`, `ChatPromptTemplate`, `BaseChatModel` — ADR 0006) |
+| Embedding | `qwen3-embedding-0.6b` lewat API Kenari `/embeddings`, 1024 dim, L2, batch 64 (ADR 0005) |
+| Vector store | PostgreSQL + pgvector (`embedding_qwen` 1024-dim aktif, cosine, HNSW) + `pg_trgm` |
 | LLM koki | model `deepseek-v4.1-flash` lewat OpenCode Go chat completions (`OPEN-1`, ADR 0003) |
 | Guardrail | System One `jev-1.14` lewat OpenCode Go (`OPEN-2`, `OPEN-3`, ADR 0004) |
-| UI | Streamlit di `ui/`; jalankan lewat `python run_streamlit.py` agar `.env` dimuat sebelum pemanasan embedding |
-| Evaluasi | recall@5 lewat SQL + DeepEval faithfulness |
+| UI | Streamlit di `ui/`; jalankan lewat `python run_streamlit.py` agar `.env` dimuat lebih dulu |
+| Evaluasi | `python -m evals.recall` (`production.hit_rate`) + `python -m evals.guardrail` (uji berlabel System One `jev-1.14`) |
 | Data prep | Python stdlib `csv` + Kaggle CLI |
 
 ## Database lokal pgvector
 
-Container proyek ini bernama `nlp-pgvector`, image `pgvector/pgvector:pg17`, port host `5433`, volume `nlp-pgvector-data`. Lead membuatnya 24 Nov 2026 atas permintaan pemilik. Migrasi `db/migrations/001_chunks.sql` sudah dijalankan ke database `nlp_recipes`; tabel `chunks` memakai `vector(384)`, indeks HNSW `vector_cosine_ops`, dan constraint unik `(recipe_id, chunk_type)`. Ekstensi vector yang terpasang versi `0.8.7`.
+Container proyek ini bernama `nlp-pgvector`, image `pgvector/pgvector:pg17`, port host `5433`, volume `nlp-pgvector-data`. Lead membuatnya 24 Nov 2026 atas permintaan pemilik. Migrasi `001`–`005` sudah dijalankan ke database `nlp_recipes`; kolom aktif `chunks.embedding_qwen` memakai `vector(1024)` dengan indeks HNSW `chunks_embedding_qwen_hnsw_idx` (`vector_cosine_ops`) dan indeks trigram `chunks_title_trgm_idx`, sedangkan kolom lama `chunks.embedding vector(384)` dipertahankan sementara sebagai rollback sampai evaluasi tuntas (ADR 0005). Ekstensi vector yang terpasang versi `0.8.7`.
 
 Aplikasi membaca alamat database dari variabel environment `PG_DSN`. Nilainya dibuat saat container dibuat dan sengaja tidak ditulis ke repo, README, atau chat. Bila environment hilang, pemilik bisa membuat ulang container dengan variabel `POSTGRES_PASSWORD` pilihan sendiri lalu mengekspor `PG_DSN` dengan user, host, port, dan nama database yang sama.
 
@@ -62,4 +62,4 @@ Salin `.env.example` ke `.env` lalu isi nilai lokal Anda di sana. Embedding mema
 
 UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
 
-Prasyarat lingkungan sudah terisi: `PG_DSN` ada di environment sesi kerja, dan `OPENCODE_API_KEY` ada di `.env` yang di-`gitignore`. Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter, TypeSafe, dan Kenari sudah dibatalkan; lihat `docs/adr/0003-opencode-go-chef-gateway.md` dan `docs/adr/0004-jev-systemone-guardrail.md`.
+Prasyarat lingkungan sudah terisi: `PG_DSN` ada di `.env`/environment sesi kerja, `OPENCODE_API_KEY` ada di `.env` (OpenCode Go untuk koki & guardrail, ADR 0003/0004), dan `KENARI_API_KEY`/`KENARI_BASE_URL` di `.env` (khusus embedding `qwen3-embedding-0.6b`, ADR 0005). Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter dan TypeSafe sudah dibatalkan; lihat ADR 0003, ADR 0004, dan ADR 0005.

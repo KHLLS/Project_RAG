@@ -9,5 +9,13 @@ from __future__ import annotations
 from rag.answer import Answer, answer
 
 
-def ask(query: str, last_recipe_id: str | None) -> Answer:
-    return answer(query, last_recipe_id=last_recipe_id)
+def ask(
+    query: str,
+    last_recipe_id: str | None,
+    *,
+    pinned: bool = False,
+    image: tuple[bytes, str] | None = None,
+) -> Answer:
+    if pinned:
+        return answer(query, pinned_recipe_id=last_recipe_id, image=image)
+    return answer(query, last_recipe_id=last_recipe_id, image=image)

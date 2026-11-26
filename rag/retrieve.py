@@ -331,6 +331,7 @@ def retrieve(
     limit: int = RECIPE_LIMIT,
     vector_weight: float = VECTOR_WEIGHT,
     lexical_weight: float = LEXICAL_WEIGHT,
+    extra_queries: Iterable[str] | None = None,
 ) -> list[Recipe]:
     """Return up to `limit` recipes for `query`, each with all of its chunks.
 
@@ -338,20 +339,43 @@ def retrieve(
     id and no query embedding or similarity search happens. If the id no longer
     exists, retrieval falls back to the similarity path.
 
+    `extra_queries` are dish names a recommendation question was expanded into.
+    Each is searched on its own and the best recipe of every search is taken in
+    turn, so one dominant query cannot crowd the others out. The user's own
+    sentence is searched last.
+
     The embedding gate runs before that branch, so both the `recipe_id` path and
     the similarity fallback raise `embed.EmbeddingIncompleteError` while any
     chunk is still without an embedding.
     """
-    owns_conn = conn is None
-    if owns_conn:
-        conn = db.connect()
-    try:
-        embed.ensure_embedded(conn)
-        if recipe_id:
-            rows = _fetch_chunks(conn, [recipe_id])
-            if rows:
-                return _recipes_from_rows(rows, limit=1)
+    if conn is None:
+        with db.borrow_connection() as shared:
+            return retrieve(
+                query,
+                recipe_id=recipe_id,
+                conn=shared,
+                limit=limit,
+                vector_weight=vector_weight,
+                lexical_weight=lexical_weight,
+                extra_queries=extra_queries,
+            )
 
+    embed.ensure_embedded(conn)
+    if recipe_id:
+        rows = _fetch_chunks(conn, [recipe_id])
+        if rows:
+            return _recipes_from_rows(rows, limit=1)
+
+    extra = [item.strip() for item in (extra_queries or ()) if item and item.strip()]
+    if extra:
+        top = _search_many(
+            conn,
+            [*extra, query],
+            limit,
+            vector_weight=vector_weight,
+            lexical_weight=lexical_weight,
+        )
+    else:
         vector = _embed_query(query)
         hits = _search(
             conn,
@@ -362,16 +386,62 @@ def retrieve(
             lexical_weight=lexical_weight,
         )
         top = group_recipes(hits, limit)
-        if not top:
-            return []
-        fetched = _by_recipe(_fetch_chunks(conn, [recipe.recipe_id for recipe in top]))
-        return [
-            replace(recipe, chunks=fetched.get(recipe.recipe_id, recipe.chunks))
-            for recipe in top
-        ]
-    finally:
-        if owns_conn:
-            conn.close()
+    if not top:
+        return []
+    fetched = _by_recipe(_fetch_chunks(conn, [recipe.recipe_id for recipe in top]))
+    return [
+        replace(recipe, chunks=fetched.get(recipe.recipe_id, recipe.chunks))
+        for recipe in top
+    ]
+
+
+def _search_many(
+    conn: Any,
+    queries: list[str],
+    limit: int,
+    *,
+    vector_weight: float,
+    lexical_weight: float,
+) -> list[Recipe]:
+    """Search each query separately, then take the best recipe of each in turn."""
+    vectors = _embed_queries(queries)
+    ranked = [
+        group_recipes(
+            _search(
+                conn,
+                vector,
+                query,
+                CHUNK_LIMIT,
+                vector_weight=vector_weight,
+                lexical_weight=lexical_weight,
+            ),
+            limit,
+        )
+        for query, vector in zip(queries, vectors)
+    ]
+    return _interleave(ranked, limit)
+
+
+def _interleave(ranked: list[list[Recipe]], limit: int) -> list[Recipe]:
+    """Round-robin over per-query rankings, skipping a recipe or title already taken."""
+    picked: list[Recipe] = []
+    seen_ids: set[str] = set()
+    seen_titles: set[str] = set()
+    depth = max((len(recipes) for recipes in ranked), default=0)
+    for rank in range(depth):
+        for recipes in ranked:
+            if rank >= len(recipes):
+                continue
+            recipe = recipes[rank]
+            title = normalize_title(recipe.title)
+            if recipe.recipe_id in seen_ids or title in seen_titles:
+                continue
+            seen_ids.add(recipe.recipe_id)
+            seen_titles.add(title)
+            picked.append(recipe)
+            if len(picked) == limit:
+                return picked
+    return picked
 
 
 def group_recipes(rows: Iterable[dict[str, Any]], limit: int = RECIPE_LIMIT) -> list[Recipe]:
@@ -529,6 +599,11 @@ def warm_up() -> None:
 
 def _embed_query(query: str) -> list[float]:
     return embed.embed_texts(_get_model(), [query])[0]
+
+
+def _embed_queries(queries: list[str]) -> list[list[float]]:
+    """All queries in one `/embeddings` request, vectors in input order."""
+    return embed.embed_texts(_get_model(), queries)
 
 
 def _search(
@@ -823,9 +898,22 @@ def _row(values: Any, columns: tuple[str, ...]) -> dict[str, Any]:
     return dict(zip(columns, values))
 
 
-# Opt-in startup warm-up: resolve the Kenari embedding settings on a daemon
-# thread before the first question. No local weights are loaded. Import stays
+def _startup_warm_up() -> None:
+    """Resolve Kenari embedding settings and gently wake System One at startup."""
+    warm_up()
+    try:
+        from guardrails import systemone
+
+        systemone.gate_input("resep")
+    except Exception:
+        pass
+
+
+# Opt-in startup warm-up: resolve the Kenari embedding settings and wake the
+# guardrail container on a daemon thread before the first question. Import stays
 # cheap and silent unless the operator sets the flag, so tests and
 # `python -m rag.embed` never warm here.
 if _warmup_enabled():
-    threading.Thread(target=warm_up, name="embedding-warmup", daemon=True).start()
+    threading.Thread(
+        target=_startup_warm_up, name="embedding-warmup", daemon=True
+    ).start()

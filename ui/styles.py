@@ -139,7 +139,6 @@ animation:rq-dot 1.2s ease-in-out infinite;}}
 .rq-dots span:nth-child(2){{animation-delay:.2s;}}
 .rq-dots span:nth-child(3){{animation-delay:.4s;}}
 @keyframes rq-dot{{0%,100%{{opacity:.35;}}50%{{opacity:1;}}}}
-.rq-answer-lead{{font-size:18px;line-height:1.5;margin:0;max-width:62ch;}}
 .rq-stream-text{{white-space:pre-wrap;}}
 .rq-caret{{display:inline-block;width:2px;height:1em;background:var(--rq-accent);
 vertical-align:-.14em;margin-left:2px;animation:rq-caret 1s steps(1,end) infinite;}}
@@ -177,12 +176,12 @@ text-decoration:underline;text-underline-offset:3px;}}
 .st-key-clear-ctx button p{{font-size:13px;font-weight:700;}}
 
 /* Chips */
-.st-key-chips [data-testid="stHorizontalBlock"]{{align-items:flex-start;gap:var(--rq-s2);}}
-.st-key-chips button{{background:var(--rq-surface);color:var(--rq-accent-ink);border:0;
+[class*="st-key-chips"] [data-testid="stHorizontalBlock"]{{align-items:flex-start;gap:var(--rq-s2);}}
+[class*="st-key-chips"] button{{background:var(--rq-surface);color:var(--rq-accent-ink);border:0;
 box-shadow:none;border-radius:var(--rq-pill);min-height:44px;padding:0 var(--rq-s4);
 width:auto;}}
-.st-key-chips button:hover{{background:var(--rq-accent-soft);color:var(--rq-accent-ink);}}
-.st-key-chips button p{{font-size:14px;font-weight:600;}}
+[class*="st-key-chips"] button:hover{{background:var(--rq-accent-soft);color:var(--rq-accent-ink);}}
+[class*="st-key-chips"] button p{{font-size:14px;font-weight:600;}}
 
 /* Composer */
 [data-testid="stChatInput"]{{background:transparent;border:0;box-shadow:none;padding:0;}}
@@ -223,7 +222,7 @@ outline:3px solid var(--rq-accent)!important;outline-offset:2px!important;}}
   [data-testid="stToolbar"] button{{background:var(--rq-surface);color:var(--rq-ink);
   border-radius:var(--rq-r);min-height:44px;min-width:44px;}}
   [data-testid="stBottomBlockContainer"]{{padding:var(--rq-s3) var(--rq-s4) var(--rq-s4);}}
-  .st-key-thread,div.st-key-thread{{height:auto!important;min-height:0;overflow:visible;}}
+  .st-key-thread,div.st-key-thread{{height:calc(100dvh - 230px)!important;min-height:240px;overflow-y:auto!important;}}
   .rq-app-title{{font-size:20px;}}
   .rq-recipe-title,.rq-hello{{font-size:24px;}}
   .rq-ingredients{{column-count:1;}}
@@ -232,4 +231,5 @@ outline:3px solid var(--rq-accent)!important;outline-offset:2px!important;}}
   [class*="st-key-chips-"] [data-testid="stHorizontalBlock"],
   [class*="st-key-chips"] [data-testid="stHorizontalBlock"]{{flex-wrap:wrap;}}
 }}
+.rq-user-img{{display:block;max-width:220px;max-height:180px;border-radius:10px;margin-bottom:6px;object-fit:cover;}}
 </style>"""

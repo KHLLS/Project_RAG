@@ -204,6 +204,25 @@ def test_pg_dsn_reads_value():
     assert pg_dsn(env={"PG_DSN": "postgresql://example"}) == "postgresql://example"
 
 
+def test_pg_dsn_reads_env_file_and_strips_inline_comment(tmp_path, monkeypatch):
+    monkeypatch.delenv("PG_DSN", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "PG_DSN = postgresql://nlp:pass@127.0.0.1:5433/nlp_recipes # local db\n",
+        encoding="utf-8",
+    )
+
+    assert pg_dsn(env_file=env_file) == "postgresql://nlp:pass@127.0.0.1:5433/nlp_recipes"
+
+
+def test_pg_dsn_explicit_env_does_not_merge_env_file(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("PG_DSN=postgresql://from-file\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="PG_DSN"):
+        pg_dsn(env={}, env_file=env_file)
+
+
 def test_embedding_config_defaults_to_qwen3_on_kenari():
     config = embedding_config(
         env={

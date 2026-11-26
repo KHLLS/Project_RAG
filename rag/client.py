@@ -50,7 +50,7 @@ class ChatError(KenariError):
 
 
 def chat(
-    messages: list[dict[str, str]],
+    messages: list[dict[str, Any]],
     *,
     model: str | None = None,
     config: config_module.OpenCodeConfig | None = None,

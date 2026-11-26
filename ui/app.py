@@ -15,6 +15,7 @@ import time
 
 import streamlit as st
 
+from rag import vision
 from ui import components, service, styles
 from ui import state as chat
 
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 STATE_KEY = "chat"
 QUEUED_KEY = "queued_prompt"
+CAMERA_KEY = "camera_image"
 
 
 def main() -> None:
@@ -37,16 +39,6 @@ def main() -> None:
 
     st.html(components.header_html())
 
-    # One slot for the context bar: it is filled before the thread when the bar
-    # already belongs on screen, and after writing when a first answer created
-    # it. A PASS turn does not rerun (that would replace the live bubble), so
-    # the bar cannot wait for the next interaction.
-    ctx_slot = st.empty()
-    ctx_before = chat.context_bar_visible(state)
-    if ctx_before:
-        with ctx_slot.container():
-            _context_bar(state)
-
     live = _thread(state)
 
     # The progress bubble is on screen now; spend the one model call, then write
@@ -60,16 +52,53 @@ def main() -> None:
             chat.fail(state)
         if state.status == chat.STATUS_STREAMING and live is not None:
             _stream(state, live)
-            if not ctx_before and chat.context_bar_visible(state):
-                with ctx_slot.container():
-                    _context_bar(state)
         else:
             st.rerun()
 
-    typed = st.chat_input("Tanya resep, misalnya: bantu saya pilih resep?")
+    submitted = st.chat_input(
+        "Tanya resep, misalnya: bantu saya pilih resep?",
+        accept_file=True,
+        file_type=["png", "jpg", "jpeg", "webp"],
+    )
+    typed, image = _unpack_submission(submitted)
     queued = st.session_state.pop(QUEUED_KEY, None)
-    if (typed or queued) and chat.begin(state, typed or queued):
+    camera_image = st.session_state.pop(CAMERA_KEY, None)
+    if camera_image is not None and image is None:
+        image = camera_image
+    if (typed or queued or image is not None) and chat.begin(
+        state, typed or queued or "", image=image
+    ):
         st.rerun()
+
+
+def _unpack_submission(submitted) -> tuple[str, tuple[bytes, str] | None]:
+    if submitted is None:
+        return "", None
+    if isinstance(submitted, str):
+        return submitted, None
+    text = getattr(submitted, "text", "") or ""
+    files = getattr(submitted, "files", None) or []
+    if not files:
+        return text, None
+    uploaded = files[0]
+    size = getattr(uploaded, "size", None)
+    if isinstance(size, int) and size > vision.MAX_IMAGE_BYTES:
+        st.warning(vision.IMAGE_TOO_LARGE_REPLY)
+        return text, None
+    data = uploaded.getvalue()
+    if not data:
+        return text, None
+    mime = getattr(uploaded, "type", None) or _mime_from_name(getattr(uploaded, "name", ""))
+    return text, (data, mime)
+
+
+def _mime_from_name(name: str) -> str:
+    lower = (name or "").lower()
+    if lower.endswith(".png"):
+        return "image/png"
+    if lower.endswith(".webp"):
+        return "image/webp"
+    return "image/jpeg"
 
 
 def _state() -> chat.ChatState:
@@ -89,16 +118,15 @@ def _sidebar() -> None:
         st.html(components.brand_html())
         st.html(components.nav_html())
         st.button("Percakapan baru", key="reset", on_click=_new_conversation)
+        with st.popover("Foto bahan (Kamera)"):
+            snap = st.camera_input("Arahkan kamera ke bahan masakan", key="camera_input")
+            if snap is not None and st.button("Cari resep dari foto ini", key="send_camera"):
+                st.session_state[CAMERA_KEY] = (
+                    snap.getvalue(),
+                    getattr(snap, "type", None) or "image/jpeg",
+                )
+                st.rerun()
         st.html(components.side_note_html())
-
-
-def _context_bar(state: chat.ChatState) -> None:
-    with st.container(key="ctx"):
-        left, right = st.columns([1, 0.14], vertical_alignment="center", gap="small")
-        with left:
-            st.html(components.context_bar_html(chat.context_bar_title(state)))
-        with right:
-            st.button("Hapus", key="clear-ctx", on_click=_clear_context)
 
 
 def _thread(state: chat.ChatState):
@@ -138,7 +166,7 @@ def _thread_messages(state: chat.ChatState) -> None:
             continue
         st.html(components.message_html(message))
         if message.suggestions:
-            _suggestions(message.suggestions)
+            _suggestions(message.suggestions, prefix=f"msg-{index}")
 
 
 def _stream(state: chat.ChatState, live) -> None:
@@ -175,12 +203,14 @@ def _stream_delay_ms(count: int) -> int:
     return components.stream_delay_ms(count)
 
 
-def _suggestions(prompts: tuple[str, ...]) -> None:
-    with st.container(key="chips", horizontal=True, gap="small"):
+def _suggestions(prompts: tuple[str, ...], *, prefix: str = "") -> None:
+    container_key = f"chips-{prefix}" if prefix else "chips"
+    button_prefix = f"chip-{prefix}-" if prefix else "chip-"
+    with st.container(key=container_key, horizontal=True, gap="small"):
         for index, prompt in enumerate(prompts):
             st.button(
                 prompt,
-                key=f"chip-{index}",
+                key=f"{button_prefix}{index}",
                 on_click=_queue,
                 args=(prompt,),
                 width="content",
@@ -194,10 +224,6 @@ def _queue(prompt: str) -> None:
 
 def _retry() -> None:
     chat.retry(_state())
-
-
-def _clear_context() -> None:
-    chat.clear_context(_state())
 
 
 def _new_conversation() -> None:

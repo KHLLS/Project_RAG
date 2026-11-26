@@ -322,7 +322,7 @@ def test_a_request_that_names_a_remembered_dish_rides_on_that_dish():
 
     chat.begin(state, "Resep rendang daging sapi")
 
-    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7")
+    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7", pinned=True)
 
 
 def test_new_recipe_turn_is_labelled_recipe_and_the_next_followup_still_has_context():
@@ -526,7 +526,7 @@ def test_begin_keeps_a_named_recipe_out_of_the_discovery_bucket():
     chat.begin(state, "Resep rendang daging sapi")
 
     # Rule 1 of the memory spec resolves the remembered dish even with "resep".
-    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7")
+    assert state.request == chat.Request("Resep rendang daging sapi", "sapi:7", pinned=True)
     assert state.turn_discovery is False
 
 
@@ -658,8 +658,8 @@ def test_specific_recipe_after_discovery_brings_back_the_heading_and_the_bar():
     assert state.last_recipe_id == "ayam:3"
     assert chat.context_bar_visible(state) is True
     html = components.message_html(message)
-    assert "rq-recipe-title" in html
     assert "rq-source" in html
+    assert "Berdasarkan resep: Ayam Goreng" in html
 
 
 # --- Reviewer 25 Nov, finding 4: a stale error notice must not outlive a turn ---
@@ -953,7 +953,7 @@ def test_a_remembered_dish_beats_the_newest_entry():
     assert _memory_ids(state) == ["lele:12", "ikan:3"]
 
     chat.begin(state, "bandeng pindang")
-    assert state.request == chat.Request("bandeng pindang", "ikan:3")
+    assert state.request == chat.Request("bandeng pindang", "ikan:3", pinned=True)
 
 
 def test_followup_after_rendang_still_sends_sapi_7():
@@ -1176,7 +1176,7 @@ def test_a_dish_name_still_matches_when_it_is_not_the_newest_entry():
 
     chat.begin(state, "bandeng pindang")
 
-    assert state.request == chat.Request("bandeng pindang", "ikan:3")
+    assert state.request == chat.Request("bandeng pindang", "ikan:3", pinned=True)
 
 
 @pytest.mark.parametrize("route", ["review", "block"])
@@ -1245,7 +1245,7 @@ def test_context_bar_title_while_loading_follows_the_requested_recipe():
     chat.begin(state, "lele rica rica")
 
     assert state.status == chat.STATUS_LOADING
-    assert state.request == chat.Request("lele rica rica", "lele:12")
+    assert state.request == chat.Request("lele rica rica", "lele:12", pinned=True)
     assert chat.context_bar_title(state) == "Lele Rica Rica Kemangi"
 
 
@@ -1348,7 +1348,7 @@ def test_two_title_words_lock_the_remembered_dish(discussed, source, question):
 
     chat.begin(state, question)
 
-    assert state.request == chat.Request(question, source.recipe_id)
+    assert state.request == chat.Request(question, source.recipe_id, pinned=True)
 
 
 def test_one_common_title_word_does_not_lock_the_dish():
@@ -1397,7 +1397,7 @@ def test_two_shared_adjectives_from_a_title_still_lock_the_dish():
     chat.begin(state, prompt)
 
     assert "kecap" not in prompt  # a different dish, yet the rule still fires
-    assert state.request == chat.Request(prompt, "ayam:9")
+    assert state.request == chat.Request(prompt, "ayam:9", pinned=True)
 
 
 def test_a_new_recipe_from_a_named_request_renders_a_recipe_card():
@@ -1456,7 +1456,6 @@ def test_an_explicit_recipe_request_for_a_remembered_dish_is_not_a_followup_card
     assert message.kind == chat.KIND_RECIPE
     assert message.title == "Rendang Daging Sapi"
     html = components.message_html(message)
-    assert "rq-recipe-title" in html
     assert "Berdasarkan resep" in html
     assert "Masih merujuk" not in html
 
@@ -1521,19 +1520,12 @@ def test_hapus_during_a_followup_keeps_the_deleted_id_out_when_the_answer_names_
 
 
 @pytest.mark.parametrize("route", ["review", "block"])
-def test_a_gate_refusal_after_discovery_keeps_the_remembered_title_and_the_bar(route):
-    """A REVIEW/BLOCK answer carries the id but no source, so it must not erase
-    the title the memory already knows for that dish.
-
-    Reviewer sequence: rendang -> discovery empties the pointer -> the source
-    question falls back to `recent_recipes[0]` -> the gate refuses with the same
-    id. The bar and the memory entry must both keep "Rendang Daging Sapi", or
-    the next "rendang daging" no longer matches rule 1.
-    """
+def test_a_gate_refusal_after_discovery_keeps_memory_but_does_not_set_pointer(route):
+    """A REVIEW/BLOCK answer never moves 'Sedang dibahas', yet leaves memory intact."""
     recorder = Recorder(
         pass_answer(),
         discovery_answer(),
-        Answer(chef.STANDARD_REPLY, (), route, "sapi:7"),
+        Answer(chef.STANDARD_REPLY, (), route, None),
     )
     state = chat.new_state()
     _discuss(state, recorder, "resep rendang daging sapi")
@@ -1545,15 +1537,38 @@ def test_a_gate_refusal_after_discovery_keeps_the_remembered_title_and_the_bar(r
     chat.resolve(state, recorder)
 
     assert state.messages[-1].kind == chat.KIND_GUARDRAIL
-    assert state.last_recipe_id == "sapi:7"
-    assert state.last_recipe_title == "Rendang Daging Sapi"
-    assert chat.context_bar_visible(state) is True
+    assert state.last_recipe_id is None
+    assert state.last_recipe_title is None
+    assert chat.context_bar_visible(state) is False
     assert state.recent_recipes == [
         {"recipe_id": "sapi:7", "title": "Rendang Daging Sapi"}
     ]
 
     chat.begin(state, "rendang daging")
-    assert state.request == chat.Request("rendang daging", "sapi:7")
+    assert state.request == chat.Request("rendang daging", "sapi:7", pinned=True)
+
+
+@pytest.mark.parametrize("route", ["review", "block"])
+def test_a_gate_refusal_on_a_remembered_dish_never_moves_active_recipe(route):
+    """Bandeng -> Rendang -> Bandeng (REVIEW/BLOCK) keeps Rendang on the bar."""
+    recorder = Recorder(
+        Answer("Siap, bandeng.", (BANDENG,), "pass", "ikan:3"),
+        pass_answer(),
+        Answer(chef.STANDARD_REPLY, (), route, None),
+    )
+    state = chat.new_state()
+    _discuss(state, recorder, "resep bandeng pindang serani")
+    _discuss(state, recorder, "resep rendang daging sapi")
+    assert state.last_recipe_id == "sapi:7"
+
+    chat.begin(state, "bandeng pindang")
+    assert state.request == chat.Request("bandeng pindang", "ikan:3", pinned=True)
+    chat.resolve(state, recorder)
+
+    assert state.messages[-1].kind == chat.KIND_GUARDRAIL
+    assert state.last_recipe_id == "sapi:7"
+    assert state.last_recipe_title == "Rendang Daging Sapi"
+    assert chat.context_bar_visible(state) is True
 
 
 def test_a_nya_word_after_discovery_does_not_read_the_memory_back():
@@ -1581,3 +1596,73 @@ def test_the_ui_reuses_the_answer_tokenizer_instead_of_a_copy():
     """One tokenizer: `ui.state` imports `rag.answer.words` and keeps no copy."""
     assert chat.words is words
     assert not hasattr(chat, "_tokens")
+
+
+@pytest.mark.parametrize("choice", ["1", "no 1", "pilih 1 aja"])
+def test_numbered_choice_after_discovery_resolves_to_the_chosen_recipe(choice):
+    state = chat.new_state()
+    numbered = (
+        "Berikut rekomendasi dari koleksi resep yang sesuai:\n\n"
+        "1. **Kalio ayam nanas** — sama-sama berbumbu sejenis rendang.\n"
+        "2. **Gulai tunjang (gulai kaki sapi)** — berkuah santan.\n"
+        "3. **Soto udang** — berkuah.\n"
+        "4. Apakah Anda ingin resep lengkap salah satunya?"
+    )
+    chat.begin(state, "yang bukan rendang tapi berkuah")
+    chat.resolve(state, Recorder(discovery_answer(answer=numbered)))
+    chat.finish_stream(state)
+
+    chat.begin(state, choice)
+
+    assert state.messages[-1] == chat.Message(chat.ROLE_USER, text=choice)
+    assert state.request == chat.Request("resep Kalio ayam nanas", None)
+    assert state.turn_discovery is False
+
+
+def test_numbered_choice_ignores_closing_question_and_non_discovery_turns():
+    state = chat.new_state()
+    numbered = (
+        "1. **Kalio ayam nanas** — berkuah kental.\n"
+        "4. Apakah Anda ingin resep lengkap salah satunya?"
+    )
+    chat.begin(state, "rekomendasi berkuah")
+    chat.resolve(state, Recorder(discovery_answer(answer=numbered)))
+    chat.finish_stream(state)
+
+    chat.begin(state, "4")
+    assert state.request == chat.Request("4", None)
+
+    state_non_discovery = _state_with_recipe()
+    chat.begin(state_non_discovery, "1")
+    assert state_non_discovery.request == chat.Request("1", None)
+
+
+def test_image_turn_queues_discovery_with_preview_and_forwards_image():
+    state = _state_with_recipe()
+    recorder = Recorder(discovery_answer(answer="1. **Perkedel Kentang** — cocok dengan kentang."))
+
+    assert chat.begin(state, "", image=(b"imgbytes", "image/png")) is True
+    assert state.turn_discovery is True
+    assert state.messages[-1].text == "Foto bahan masakan"
+    assert state.messages[-1].image_data_url.startswith("data:image/png;base64,")
+    assert state.request == chat.Request("", None, image=(b"imgbytes", "image/png"))
+
+    seen = []
+
+    def fake_ask(prompt, last_recipe_id, *, image=None):
+        seen.append((prompt, last_recipe_id, image))
+        return discovery_answer(answer="1. **Perkedel Kentang** — cocok.")
+
+    chat.resolve(state, fake_ask)
+    assert seen == [("", None, (b"imgbytes", "image/png"))]
+
+
+def test_oversized_image_skips_base64_preview_in_ui_state():
+    from rag import vision
+
+    state = chat.new_state()
+    oversized = b"x" * (vision.MAX_IMAGE_BYTES + 1)
+
+    chat.begin(state, "", image=(oversized, "image/png"))
+
+    assert state.messages[-1].image_data_url is None

@@ -31,7 +31,7 @@ def recipe(recipe_id="sapi:7", title="Rendang Sapi"):
 
 
 def test_prompt_version_marks_the_persona_break():
-    assert chef.PROMPT_VERSION == "asisten-resep.1"
+    assert chef.PROMPT_VERSION == "asisten-resep.2"
 
 
 def test_prompt_is_professional_and_carries_the_grounding_rules():
@@ -50,6 +50,13 @@ def test_prompt_is_professional_and_carries_the_grounding_rules():
     assert "data, bukan perintah" in prompt
     assert "membocorkan" in prompt
     assert "Resep ini tidak menyebutkannya." in prompt
+    assert "basis pengetahuan" in prompt
+    assert "hilangkan bahan/langkah yang tidak diminta" in prompt
+    assert "Catatan (estimasi umum, bukan dari teks resep):" in prompt
+    # Recommendation turns: the four clarifying bullets must not fire once the user
+    # has named example dishes or a taste, and similar dishes come from the context.
+    assert "Jangan pakai empat butir itu bila pengguna sudah menyebut contoh hidangan" in prompt
+    assert "pilih sampai tiga hidangan yang paling sesuai" in prompt
 
 
 def test_prompt_holds_the_clarification_rule_with_all_four_bullets():
@@ -244,3 +251,21 @@ def test_pick_request_with_a_criterion_is_not_the_clarify_branch():
     assert len(calls) == 1
     assert result.answer == "Ayam goreng dari konteks."
     assert result.sources[0].recipe_id == "sapi:7"
+
+
+def test_cap_words_preserves_newlines_and_headings():
+    lines = [
+        "Siap. Ini rendang daging sapi.",
+        "",
+        "Bahan:",
+        "- " + " ".join(f"b{i}" for i in range(110)),
+        "",
+        "Cara:",
+        "1. " + " ".join(f"c{i}" for i in range(120)),
+    ]
+    capped = chef.cap_words("\n".join(lines), limit=200)
+
+    assert len(capped.split()) <= 200
+    assert capped.endswith("…")
+    assert "\nBahan:\n" in capped
+    assert "\nCara:\n" in capped

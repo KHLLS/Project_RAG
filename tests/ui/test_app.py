@@ -92,14 +92,14 @@ def test_a_suggestion_chip_sends_one_turn_and_a_rerun_does_not_repeat_it(harness
     assert len(recorder.calls) == 1
 
 
-def test_typed_prompt_is_answered_once_and_sets_the_context_bar(harness):
+def test_typed_prompt_is_answered_once_and_tracks_context_silently(harness):
     at, recorder = harness()
     at.chat_input[0].set_value("resep rendang").run()
 
     assert recorder.calls == [("resep rendang", None)]
     state = session_state(at)
     assert state.last_recipe_title == "Rendang Daging Sapi"
-    assert at.button(key="clear-ctx") is not None
+    assert not has_widget(at.button, "clear-ctx")
 
     at.run()
     assert len(recorder.calls) == 1
@@ -147,14 +147,14 @@ def test_error_shows_the_retry_button_and_retry_reuses_the_prompt(harness):
 
 
 def test_context_bar_is_off_screen_while_a_new_request_is_in_flight(harness, monkeypatch):
-    """A12: the stale recipe must not sit above the composer during a new turn."""
+    """The green context bar is not rendered on screen in any state."""
     import streamlit as st
 
     from ui import state as chat_state
 
     at, _ = harness(pass_answer())
     at.chat_input[0].set_value("resep rendang").run()
-    assert has_widget(at.button, "clear-ctx")
+    assert not has_widget(at.button, "clear-ctx")
 
     # Freeze the frame the user sees mid-turn: rerun once (so the loading frame
     # really renders), then a no-op resolve leaves the run on that frame.
@@ -175,7 +175,7 @@ def test_context_bar_is_off_screen_while_a_new_request_is_in_flight(harness, mon
     assert state.status == chat.STATUS_LOADING
     assert state.request == chat.Request("Masak apa yang cepat", None)
     assert state.last_recipe_id == "sapi:7"  # the old recipe is still in state
-    assert not has_widget(at.button, "clear-ctx")  # ...but no longer on screen
+    assert not has_widget(at.button, "clear-ctx")
 
 
 def test_a_discovery_turn_does_not_put_a_recipe_on_the_bar(harness):
@@ -193,11 +193,12 @@ def test_a_discovery_turn_does_not_put_a_recipe_on_the_bar(harness):
     assert state.messages[-1].kind == chat.KIND_DISCOVERY
 
 
-def test_clear_context_removes_the_bar_and_the_next_turn_has_no_recipe(harness):
+def test_new_conversation_clears_context_and_bar_stays_absent(harness):
     at, recorder = harness(pass_answer(), pass_answer())
     at.chat_input[0].set_value("resep rendang").run()
+    assert not has_widget(at.button, "clear-ctx")
 
-    at.button(key="clear-ctx").click().run()
+    at.sidebar.button(key="reset").click().run()
     assert session_state(at).last_recipe_id is None
 
     at.chat_input[0].set_value("resep lain").run()
@@ -247,11 +248,9 @@ def test_thread_container_keeps_autoscroll_and_lets_css_own_the_visual_height():
     assert "height=560" not in APP_SOURCE
 
 
-def test_context_bar_renders_the_title_of_the_pending_turn_not_the_raw_field():
-    """Reviewer round 6: `_context_bar` must read the request-aware helper, or a
-    loading follow-up on a remembered dish shows the previous dish's title."""
-    assert "components.context_bar_html(chat.context_bar_title(state))" in APP_SOURCE
-    assert "context_bar_html(state.last_recipe_title" not in APP_SOURCE
+def test_green_context_bar_is_not_rendered_in_app():
+    assert "context_bar_html" not in APP_SOURCE
+    assert "clear-ctx" not in APP_SOURCE
 
 
 def test_no_streamlit_exception_on_any_state(harness):
@@ -371,3 +370,17 @@ def test_a_gate_refusal_never_places_the_draft_in_the_page(harness):
     assert "rq-caret" not in html
     assert "rq-dots" not in html
     assert "rq-skel" not in html
+
+
+def test_two_consecutive_empty_turns_do_not_collide_on_chip_keys(harness):
+    at, _ = harness(
+        Answer(chef.empty_reply("es krim 1"), (), "empty", None),
+        Answer(chef.empty_reply("es krim 2"), (), "empty", None),
+    )
+
+    at.chat_input[0].set_value("es krim 1").run()
+    assert not at.exception
+    at.chat_input[0].set_value("es krim 2").run()
+    assert not at.exception
+    assert has_widget(at.button, "chip-msg-1-0")
+    assert has_widget(at.button, "chip-msg-3-0")

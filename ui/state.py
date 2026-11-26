@@ -19,9 +19,11 @@ never raw gateway output, so REVIEW/BLOCK cannot leak a draft.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import re
 from typing import Callable
 
 from prompts import chef
+from rag import vision
 from rag.answer import (
     ROUTE_BLOCK,
     ROUTE_EMPTY,
@@ -90,6 +92,7 @@ class Message:
     text: str = ""
     title: str | None = None
     suggestions: tuple[str, ...] = ()
+    image_data_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -99,11 +102,17 @@ class Request:
     A19: `cancelled_recipe_id` is the recipe Hapus deleted while this turn was in
     flight. That answer may still land, but it must not bring the deleted dish
     back; a different id is a new dish and may take its place.
+
+    `pinned` distinguishes a dish matched explicitly from `recent_recipes`
+    (sent via `pinned_recipe_id`) from an active `last_recipe_id` subject to
+    `should_use_context`.
     """
 
     prompt: str
     last_recipe_id: str | None
     cancelled_recipe_id: str | None = None
+    pinned: bool = False
+    image: tuple[bytes, str] | None = None
 
 
 @dataclass
@@ -146,10 +155,62 @@ def new_state() -> ChatState:
     return ChatState()
 
 
-def begin(state: ChatState, prompt: str) -> bool:
-    """Queue one user turn. False when the prompt is blank, so nothing is sent."""
+_OPTION_LINE = re.compile(r"^\s*(\d+)[.)]\s+(.+?)\s*$")
+_BOLD_TITLE = re.compile(r"\*\*(.+?)\*\*")
+_CHOICE_PROMPT = re.compile(
+    r"^\s*(?:(?:pilih|ambil|mau|yang|no\.?|nomor)\s+)*(\d+)"
+    r"\s*(?:aja|saja|dong|ya|deh)?\s*[.!?]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _extract_numbered_options(text: str) -> dict[str, str]:
+    """Map `'1'` -> dish title from a numbered discovery reply."""
+    options: dict[str, str] = {}
+    for line in (text or "").splitlines():
+        match = _OPTION_LINE.match(line)
+        if not match:
+            continue
+        body = match.group(2).strip()
+        if body.endswith("?"):
+            continue
+        bold = _BOLD_TITLE.search(body)
+        if bold:
+            title = bold.group(1).strip()
+        else:
+            title = re.split(r"\s+(?:—|-)\s+|:", body, maxsplit=1)[0].strip()
+        if title:
+            options[match.group(1)] = title
+    return options
+
+
+def _resolve_numbered_choice(messages: list[Message], text: str) -> str:
+    """Turn `'1'` / `'nomor 2'` after a discovery list into `'resep <title>'`."""
+    match = _CHOICE_PROMPT.match(text)
+    if not match or not messages:
+        return text
+    last = messages[-1]
+    if last.role != ROLE_CHEF or last.kind != KIND_DISCOVERY:
+        return text
+    chosen = _extract_numbered_options(last.text).get(match.group(1))
+    return f"resep {chosen}" if chosen else text
+
+
+def _image_data_url(image: tuple[bytes, str] | None) -> str | None:
+    if image is None or not image[0] or len(image[0]) > vision.MAX_IMAGE_BYTES:
+        return None
+    return vision.image_data_url(image[0], image[1])
+
+
+def begin(
+    state: ChatState,
+    prompt: str,
+    *,
+    image: tuple[bytes, str] | None = None,
+) -> bool:
+    """Queue one user turn. False when both prompt and image are empty."""
     text = (prompt or "").strip()
-    if not text:
+    if not text and image is None:
         return False
     # A new turn supersedes an animation still on screen; its text already
     # passed the gate and stays in the thread, so finishing is lossless.
@@ -160,7 +221,15 @@ def begin(state: ChatState, prompt: str) -> bool:
     # every old notice before the new user bubble lands; only the latest error
     # can ever be on screen, so its retry is unambiguous.
     state.messages = [message for message in state.messages if message.kind != KIND_ERROR]
-    state.messages.append(Message(ROLE_USER, text=text))
+    query_text = _resolve_numbered_choice(state.messages, text) if text else ""
+    display_text = text or "Foto bahan masakan"
+    state.messages.append(
+        Message(
+            ROLE_USER,
+            text=display_text,
+            image_data_url=_image_data_url(image),
+        )
+    )
     # A12/A18: one helper each decides follow-up and discovery; the UI never
     # guesses from titles or causal words. A discovery turn never carries the
     # recipe on the table, because it asks for ideas instead of that dish.
@@ -168,11 +237,17 @@ def begin(state: ChatState, prompt: str) -> bool:
     # deterministically before retrieval, so it must not ride on the old recipe
     # either: the bar stays off while its four bullets load. Its recipe is kept,
     # though (design:134,149): a clarification is one hidden turn, not a delete.
-    discovery = is_discovery(text)
-    clarify = needs_clarification(text)
+    if image is not None:
+        discovery = True
+        clarify = False
+        recipe_id, pinned = None, False
+    else:
+        discovery = is_discovery(query_text)
+        clarify = needs_clarification(query_text)
+        recipe_id, pinned = _resolve_target(state, query_text, discovery, clarify)
     state.turn_clarify = clarify
     state.turn_discovery = discovery or clarify
-    state.request = Request(text, _resolve_recipe_id(state, text, discovery, clarify))
+    state.request = Request(query_text, recipe_id, pinned=pinned, image=image)
     state.status = STATUS_PROGRESS
     state.stream_index = None
     state.turn_id += 1
@@ -203,37 +278,23 @@ def _remembered_recipe(
     return None
 
 
-def _resolve_recipe_id(
+def _resolve_target(
     state: ChatState, text: str, discovery: bool, clarify: bool
-) -> str | None:
-    """Spec order: remembered dish, source question, follow-up, otherwise none.
-
-    A discovery turn still sends no id (design A18), and a clarification asks for
-    criteria, so neither may ride on a recipe.
-
-    Rules 2 and 3 (`is_source_reference`, `should_use_context`) read
-    `last_recipe_id`, the pointer Hapus and discovery clear. Only a source
-    question may fall back to `recent_recipes[0]` when discovery emptied the
-    pointer: it asks for the link of the dish just discussed, and discovery
-    forgets the pointer but keeps the memory. A plain continuation marker (`nya`,
-    `bahan`) must not read the memory back, because A18 says discovery ends the
-    context. Hapus clears both, so its `context_cancelled_by_user` flag keeps
-    even the source fallback off and a deleted recipe cannot come back. A dish
-    named explicitly still resolves through the memory, which is the point of it.
-    """
+) -> tuple[str | None, bool]:
+    """Spec order: remembered dish (pinned), source question, follow-up, else none."""
     if discovery or clarify:
-        return None
+        return None, False
     remembered = _remembered_recipe(state.recent_recipes, text)
     if remembered is not None:
-        return remembered["recipe_id"]
+        return remembered["recipe_id"], True
     source_reference = is_source_reference(text)
     if not (source_reference or should_use_context(text)):
-        return None
+        return None, False
     if state.last_recipe_id is not None:
-        return state.last_recipe_id
+        return state.last_recipe_id, False
     if not source_reference or state.context_cancelled_by_user or not state.recent_recipes:
-        return None
-    return state.recent_recipes[0]["recipe_id"]
+        return None, False
+    return state.recent_recipes[0]["recipe_id"], False
 
 
 def resolve(state: ChatState, ask: Ask) -> Answer | None:
@@ -241,8 +302,21 @@ def resolve(state: ChatState, ask: Ask) -> Answer | None:
     if state.status != STATUS_PROGRESS or state.request is None:
         return None
     request = state.request
-    answer = ask(request.prompt, request.last_recipe_id)
+    kwargs: dict[str, object] = {}
+    if request.pinned and request.last_recipe_id is not None:
+        kwargs["pinned"] = True
+    if request.image is not None:
+        kwargs["image"] = request.image
+    if kwargs:
+        try:
+            answer = ask(request.prompt, request.last_recipe_id, **kwargs)
+        except TypeError:
+            answer = ask(request.prompt, request.last_recipe_id)
+    else:
+        answer = ask(request.prompt, request.last_recipe_id)
     _apply(state, request, answer)
+    if answer.route != ROUTE_ERROR and request.image is not None:
+        state.request = replace(request, image=None)
     return answer
 
 
@@ -351,6 +425,7 @@ def clear_context(state: ChatState) -> None:
         request,
         last_recipe_id=None,
         cancelled_recipe_id=request.last_recipe_id,
+        pinned=False,
     )
 
 
@@ -398,12 +473,10 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
         title = state.last_recipe_title
     if answer.route in (ROUTE_REVIEW, ROUTE_BLOCK):
         # One copy for every refusal: off-topic, jailbreak, REVIEW, blocked output.
+        # A guardrail refusal must never change "Sedang dibahas" or recent_recipes.
         state.messages.append(
             Message(ROLE_CHEF, kind=KIND_GUARDRAIL, text=chef.STANDARD_REPLY)
         )
-        # Spec: a REVIEW/BLOCK output still carries the id the gate refused, and
-        # every answer with an id feeds the memory. The title may be empty here.
-        _store_answer(state, request, answer, title)
         # A18: a discovery turn ends the context even when the gate refuses it.
         # Without this the bar hides but the pointer survives, and the next
         # "bahannya apa?" sends the old id and brings the dish back. A

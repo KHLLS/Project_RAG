@@ -21,10 +21,16 @@ KENARI_URL = "https://kenari.test/v1"
 TEXTS = ["resep rendang daging sapi", "resep soto ayam bening"]
 
 
+def _unit(slot: int = 0) -> list[float]:
+    vec = [0.0] * backfill.EMBEDDING_DIM
+    vec[slot % backfill.EMBEDDING_DIM] = 1.0
+    return vec
+
+
 def _post_returning(data):
     """A `post_json` double that answers with `data` and records the call."""
 
-    def post(url, payload, *, api_key):
+    def post(url, payload, *, api_key, timeout=None):
         post.calls.append((url, payload, api_key))
         return {"data": data}
 
@@ -32,10 +38,10 @@ def _post_returning(data):
     return post
 
 
-def _ok_post(url, payload, *, api_key):
+def _ok_post(url, payload, *, api_key, timeout=None):
     return {
         "data": [
-            {"index": index, "embedding": [float(index + 1)] * backfill.EMBEDDING_DIM}
+            {"index": index, "embedding": _unit(index)}
             for index in range(len(payload["input"]))
         ]
     }
@@ -58,7 +64,7 @@ class FakeCursor:
         if "count(*)" in sql:
             self._one = (len(self.conn.pending()),)
         elif "select id, content" in sql.lower():
-            self._rows = self.conn.pending()[: params[1]]
+            self._rows = self.conn.pending()[: params[0]]
         else:  # pragma: no cover - anything else means the script grew a query
             raise AssertionError(f"unexpected SQL: {sql}")
 
@@ -113,8 +119,8 @@ def _conn(count):
 def test_one_request_carries_the_model_and_an_input_array():
     post = _post_returning(
         [
-            {"index": 0, "embedding": [0.5] * backfill.EMBEDDING_DIM},
-            {"index": 1, "embedding": [0.25] * backfill.EMBEDDING_DIM},
+            {"index": 0, "embedding": _unit(0)},
+            {"index": 1, "embedding": _unit(1)},
         ]
     )
 
@@ -133,8 +139,8 @@ def test_one_request_carries_the_model_and_an_input_array():
 def test_result_order_follows_the_index_field_not_the_response_order():
     post = _post_returning(
         [
-            {"index": 1, "embedding": [2.0] * backfill.EMBEDDING_DIM},
-            {"index": 0, "embedding": [1.0] * backfill.EMBEDDING_DIM},
+            {"index": 1, "embedding": _unit(1)},
+            {"index": 0, "embedding": _unit(0)},
         ]
     )
 
@@ -142,8 +148,8 @@ def test_result_order_follows_the_index_field_not_the_response_order():
         TEXTS, base_url=KENARI_URL, api_key="k", post=post
     )
 
-    assert vectors[0][0] == 1.0
-    assert vectors[1][0] == 2.0
+    assert vectors[0][0] == 1.0 and vectors[0][1] == 0.0
+    assert vectors[1][1] == 1.0 and vectors[1][0] == 0.0
 
 
 def test_a_single_request_is_capped_at_64_texts():
@@ -167,13 +173,36 @@ def test_a_vector_that_is_not_1024_dimensions_is_rejected():
 def test_a_duplicate_index_is_rejected():
     post = _post_returning(
         [
-            {"index": 0, "embedding": [0.1] * backfill.EMBEDDING_DIM},
-            {"index": 0, "embedding": [0.2] * backfill.EMBEDDING_DIM},
+            {"index": 0, "embedding": _unit(0)},
+            {"index": 0, "embedding": _unit(1)},
         ]
     )
 
     with pytest.raises(backfill.BackfillError, match="index"):
         backfill.embed_batch(TEXTS, base_url=KENARI_URL, api_key="k", post=post)
+
+
+def test_boolean_index_and_unnormalized_vector_are_rejected():
+    with pytest.raises(backfill.BackfillError, match="index"):
+        backfill.embed_batch(
+            ["satu", "dua"],
+            base_url=KENARI_URL,
+            api_key="k",
+            post=_post_returning(
+                [
+                    {"index": 0, "embedding": _unit(0)},
+                    {"index": True, "embedding": _unit(1)},
+                ]
+            ),
+        )
+
+    with pytest.raises(backfill.BackfillError, match="ternormalisasi L2"):
+        backfill.embed_batch(
+            ["satu"],
+            base_url=KENARI_URL,
+            api_key="k",
+            post=_post_returning([{"index": 0, "embedding": [0.0] * backfill.EMBEDDING_DIM}]),
+        )
 
 
 def test_rejection_message_never_echoes_the_key_or_the_vector():
@@ -229,10 +258,11 @@ def test_backfill_writes_embedding_qwen_in_batches_and_commits_each_batch():
 
 def test_update_statement_targets_the_shadow_column():
     assert "embedding_qwen" in backfill.UPDATE_SQL
+    assert "updated_at = now()" in backfill.UPDATE_SQL
     assert "%s::vector" in backfill.UPDATE_SQL
     assert "WHERE id = %s" in backfill.UPDATE_SQL
-    assert "embedding" in backfill.PENDING_SQL
     assert "embedding_qwen IS NULL" in " ".join(backfill.PENDING_SQL.split())
+    assert "vector_dims" not in backfill.PENDING_SQL
 
 
 def test_limit_writes_that_many_rows_and_a_rerun_continues():

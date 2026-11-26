@@ -70,7 +70,7 @@ def test_model_text_is_escaped_before_any_markup():
     assert "<strong>tebal</strong>" in html
 
 
-def test_recipe_message_shows_title_bahan_cara_and_a_source_sentence():
+def test_recipe_message_shows_bahan_cara_and_source_without_forced_db_heading():
     message = chat.Message(
         chat.ROLE_CHEF,
         kind=chat.KIND_RECIPE,
@@ -80,7 +80,8 @@ def test_recipe_message_shows_title_bahan_cara_and_a_source_sentence():
 
     html = components.message_html(message)
 
-    assert html.index("rq-recipe-title") < html.index("Bahan") < html.index("Cara")
+    assert "rq-recipe-title" not in html
+    assert html.index("Bahan") < html.index("Cara")
     assert "Berdasarkan resep: Rendang Daging Sapi" in html
     assert "skor" not in html.casefold()
     assert "confidence" not in html.casefold()
@@ -101,17 +102,14 @@ def test_followup_message_has_no_second_recipe_title():
     assert "Masih merujuk: Rendang Daging Sapi" in html
 
 
-def test_a_repeated_title_lead_is_dropped():
-    message = chat.Message(
-        chat.ROLE_CHEF,
-        kind=chat.KIND_RECIPE,
-        text="Rendang Daging Sapi\n\nBahan:\n- daging",
-        title="Rendang Daging Sapi",
+def test_a_repeated_title_lead_helper_still_drops_matching_lead():
+    html = components.render_answer(
+        "Rendang Daging Sapi\n\nBahan:\n- daging",
+        drop_lead="Rendang Daging Sapi",
     )
 
-    html = components.message_html(message)
-
-    assert html.count("Rendang Daging Sapi") == 2  # the heading and the source line
+    assert "Rendang Daging Sapi" not in html
+    assert "Bahan" in html
 
 
 def test_guardrail_panel_prints_the_standard_copy_verbatim():
@@ -164,7 +162,7 @@ def test_two_hundred_words_stay_under_two_seconds():
     assert len(segments) <= components.STREAM_MAX_SEGMENTS
     delay = components.stream_delay_ms(len(segments))
     assert components.STREAM_MIN_MS <= delay <= components.STREAM_MAX_MS
-    assert delay * (len(segments) - 1) < 2000
+    assert delay * (len(segments) - 1) < 600
 
 
 def test_stream_frame_has_one_caret_then_a_source_as_the_last_child():
@@ -180,13 +178,25 @@ def test_stream_frame_has_one_caret_then_a_source_as_the_last_child():
     done = components.stream_frame_html(message, segments, len(segments), turn_id=3)
 
     assert 'aria-busy="true"' in writing
+    assert "rq-recipe-title" not in writing
     assert "rq-caret" in writing
+    # Caret sits inline inside the last paragraph/list item, not after `.rq-stream-text`.
+    assert '<span class="rq-caret" aria-hidden="true"></span></' in writing
     assert "Berdasarkan resep" not in writing
     assert 'aria-busy="false"' in done
+    assert "rq-recipe-title" not in done
     assert "rq-caret" not in done
     assert "Berdasarkan resep: Rendang Daging Sapi" in done
     assert done.index('class="rq-lead"') < done.index("rq-source")
     assert done.count('role="status"') == 1
+
+
+def test_autoscroll_script_has_valid_js_braces():
+    script = components._AUTOSCROLL % (1, 1)
+    assert "}})();" not in script
+    assert "})();" in script
+    assert script.count("{") == script.count("}")
+    assert script.count("(") == script.count(")")
 
 
 ONE_LINE_ANSWER = (
@@ -317,7 +327,7 @@ def test_long_recipe_title_wraps_instead_of_widening_the_page():
     html = components.message_html(message)
 
     assert title in html
-    assert "rq-recipe-title" in html
+    assert "rq-source" in html
 
 
 def test_context_bar_escapes_a_quoted_title():

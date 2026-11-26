@@ -270,9 +270,9 @@ STREAM_MAX_WORDS = 8
 # 31 segments at the 60 ms floor keep a 200-word answer under two seconds; very
 # long answers merge adjacent segments instead of stretching the cadence.
 STREAM_MAX_SEGMENTS = 31
-STREAM_MIN_MS = 60
-STREAM_MAX_MS = 120
-STREAM_BUDGET_MS = 1900
+STREAM_MIN_MS = 15
+STREAM_MAX_MS = 35
+STREAM_BUDGET_MS = 450
 
 _TOKEN = re.compile(r"\S+\s*")
 _SENTENCE_END = (".", "!", "?", "…")
@@ -290,8 +290,16 @@ _AUTOSCROLL = """<script>
     window.__rqScroll=s;
   }
   if(s.stick&&!s.mobile){t.scrollTop=t.scrollHeight;}
-}})();
+})();
 </script>"""
+
+_LAST_BLOCK_END = re.compile(r"(</(?:p|li)>)(?!.*</(?:p|li)>)", re.DOTALL)
+
+
+def _with_inline_caret(rendered_html: str) -> str:
+    caret = '<span class="rq-caret" aria-hidden="true"></span>'
+    updated, count = _LAST_BLOCK_END.subn(rf"{caret}\1", rendered_html, count=1)
+    return updated if count else rendered_html + caret
 
 
 def _word_count(text: str) -> int:
@@ -379,7 +387,9 @@ def stream_frame_html(
     """
     text = "".join(segments[:count])
     done = count >= len(segments)
-    caret = "" if done else '<span class="rq-caret" aria-hidden="true"></span>'
+    rendered = render_answer(text)
+    if not done:
+        rendered = _with_inline_caret(rendered)
     source = ""
     if done:
         label = _source_text(message)
@@ -393,8 +403,8 @@ def stream_frame_html(
         status = _live_status("")
     body = (
         f'<article class="rq-bubble rq-chef-b" aria-busy="{"false" if done else "true"}">'
-        f'<div class="rq-stream-text">{render_answer(text, drop_lead=message.title)}</div>'
-        f"{caret}{source}</article>"
+        f'<div class="rq-stream-text">{rendered}</div>'
+        f"{source}</article>"
         f"{status}{_AUTOSCROLL % (turn_id, turn_id)}"
     )
     return _row("rq-chef-av", "AR", body)
@@ -426,10 +436,16 @@ def guardrail_html(message: str) -> str:
 def message_html(message: state.Message) -> str:
     """One thread message as HTML. Chips are widgets, so they live in the app."""
     if message.role == state.ROLE_USER:
+        img = ""
+        if message.image_data_url:
+            img = (
+                f'<img class="rq-user-img" src="{html.escape(message.image_data_url, quote=True)}" '
+                'alt="Foto bahan masakan" />'
+            )
         return _row(
             "rq-user-av",
             "A",
-            f'<div class="rq-bubble rq-user-b">{inline(message.text)}</div>',
+            f'<div class="rq-bubble rq-user-b">{img}{inline(message.text)}</div>',
         )
     if message.kind == state.KIND_GUARDRAIL:
         return guardrail_html(message.text)
@@ -449,19 +465,13 @@ def message_html(message: state.Message) -> str:
             "AR",
             f'<div class="rq-bubble rq-chef-b">{render_answer(message.text)}</div>',
         )
-    body = render_answer(message.text, drop_lead=message.title)
-    is_recipe = message.kind == state.KIND_RECIPE
-    title = (
-        f'<h3 class="rq-recipe-title">{html.escape(message.title)}</h3>'
-        if message.title and is_recipe
-        else ""
-    )
+    body = render_answer(message.text)
     source = ""
-    if message.title:
-        label = "Berdasarkan resep" if is_recipe else "Masih merujuk"
-        source = f'<p class="rq-source">{label}: {html.escape(message.title)}</p>'
+    label = _source_text(message)
+    if label:
+        source = f'<p class="rq-source">{html.escape(label)}</p>'
     return _row(
         "rq-chef-av",
         "AR",
-        f'<article class="rq-bubble rq-chef-b">{title}{body}{source}</article>',
+        f'<article class="rq-bubble rq-chef-b">{body}{source}</article>',
     )

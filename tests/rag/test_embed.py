@@ -33,8 +33,10 @@ MODEL = KenariEmbeddingConfig(
 )
 
 
-def vector(value: float) -> list[float]:
-    return [float(value)] + [0.0] * (EMBEDDING_DIM - 1)
+def vector(slot: int = 0) -> list[float]:
+    vec = [0.0] * EMBEDDING_DIM
+    vec[slot] = 1.0
+    return vec
 
 
 def fake_post(monkeypatch, data, *, calls=None):
@@ -61,8 +63,8 @@ def test_embed_texts_posts_model_and_input_array_and_restores_index_order(monkey
         monkeypatch,
         {
             "data": [
-                {"index": 1, "embedding": vector(0.75)},
-                {"index": 0, "embedding": vector(0.25)},
+                {"index": 1, "embedding": vector(1)},
+                {"index": 0, "embedding": vector(0)},
             ]
         },
         calls=calls,
@@ -71,7 +73,7 @@ def test_embed_texts_posts_model_and_input_array_and_restores_index_order(monkey
     vectors = embed_texts(MODEL, ["resep rendang", "resep sate"])
 
     # The API reordered the two items; `index` puts them back in input order.
-    assert vectors == [vector(0.25), vector(0.75)]
+    assert vectors == [vector(0), vector(1)]
     assert all(len(item) == EMBEDDING_DIM for item in vectors)
     assert calls == [
         {
@@ -88,7 +90,7 @@ def test_embed_texts_posts_model_and_input_array_and_restores_index_order(monkey
 
 def test_embed_texts_makes_exactly_one_request(monkeypatch):
     calls = []
-    fake_post(monkeypatch, {"data": [{"index": 0, "embedding": vector(1.0)}]}, calls=calls)
+    fake_post(monkeypatch, {"data": [{"index": 0, "embedding": vector(0)}]}, calls=calls)
 
     embed_texts(MODEL, ["ayam"])
 
@@ -110,8 +112,8 @@ def test_embed_texts_refuses_a_duplicate_index(monkeypatch):
         monkeypatch,
         {
             "data": [
-                {"index": 0, "embedding": vector(0.1)},
-                {"index": 0, "embedding": vector(0.2)},
+                {"index": 0, "embedding": vector(0)},
+                {"index": 0, "embedding": vector(1)},
             ]
         },
     )
@@ -121,17 +123,49 @@ def test_embed_texts_refuses_a_duplicate_index(monkeypatch):
 
 
 def test_embed_texts_refuses_a_missing_index(monkeypatch):
-    fake_post(monkeypatch, {"data": [{"index": 0, "embedding": vector(0.1)}]})
+    fake_post(monkeypatch, {"data": [{"index": 0, "embedding": vector(0)}]})
 
     with pytest.raises(ValueError, match="tidak lengkap"):
         embed_texts(MODEL, ["ayam", "tempe"])
 
 
 def test_embed_texts_refuses_an_index_outside_the_input(monkeypatch):
-    fake_post(monkeypatch, {"data": [{"index": 2, "embedding": vector(0.1)}]})
+    fake_post(monkeypatch, {"data": [{"index": 2, "embedding": vector(0)}]})
 
     with pytest.raises(ValueError, match="di luar rentang"):
         embed_texts(MODEL, ["ayam"])
+
+
+@pytest.mark.parametrize(
+    "bad_vector, match",
+    [
+        ([float("nan")] + [0.0] * (EMBEDDING_DIM - 1), "tidak berhingga"),
+        ([float("inf")] + [0.0] * (EMBEDDING_DIM - 1), "tidak berhingga"),
+        ([True] + [0.0] * (EMBEDDING_DIM - 1), "non-numerik"),
+        ([0.0] * EMBEDDING_DIM, "ternormalisasi L2"),
+        ([0.5] * EMBEDDING_DIM, "ternormalisasi L2"),
+    ],
+)
+def test_embed_texts_refuses_non_finite_or_unnormalized_vectors(monkeypatch, bad_vector, match):
+    fake_post(monkeypatch, {"data": [{"index": 0, "embedding": bad_vector}]})
+
+    with pytest.raises(ValueError, match=match):
+        embed_texts(MODEL, ["ayam"])
+
+
+def test_embed_texts_refuses_boolean_index(monkeypatch):
+    fake_post(
+        monkeypatch,
+        {
+            "data": [
+                {"index": 0, "embedding": vector(0)},
+                {"index": True, "embedding": vector(1)},
+            ]
+        },
+    )
+
+    with pytest.raises(ValueError, match="di luar rentang"):
+        embed_texts(MODEL, ["ayam", "tempe"])
 
 
 def test_embed_texts_refuses_more_than_64_texts(monkeypatch):
@@ -200,6 +234,28 @@ def test_ensure_embedded_fails_closed_and_names_the_fix(monkeypatch):
     assert "postgresql://" not in message
 
 
+def test_ensure_embedded_caches_verified_open_connection(monkeypatch):
+    calls = []
+
+    def fake_count(conn):
+        calls.append(conn)
+        return 0
+
+    monkeypatch.setattr(embed_module, "count_pending", fake_count)
+
+    class OpenConn:
+        closed = False
+
+    conn = OpenConn()
+    try:
+        ensure_embedded(conn)
+        ensure_embedded(conn)
+        assert len(calls) == 1
+    finally:
+        with embed_module._verified_lock:
+            embed_module._verified_conns.discard((id(conn), fake_count))
+
+
 class FakeCursor:
     def __init__(self, conn):
         self.conn = conn
@@ -252,7 +308,7 @@ def test_embed_pending_writes_only_pending_rows_and_commits(monkeypatch):
 
     def fake_embed_texts(model, texts, **kwargs):
         calls.append(list(texts))
-        return [vector(1.0) for _ in texts]
+        return [vector(0) for _ in texts]
 
     monkeypatch.setattr(embed_module, "embed_texts", fake_embed_texts)
     conn = FakeConn({1: "Ayam Woku", 2: "Tempe Bacem"})
@@ -273,7 +329,7 @@ def test_embed_pending_is_idempotent_on_second_run(monkeypatch):
 
     def fake_embed_texts(model, texts, **kwargs):
         calls.append(list(texts))
-        return [vector(1.0) for _ in texts]
+        return [vector(0) for _ in texts]
 
     monkeypatch.setattr(embed_module, "embed_texts", fake_embed_texts)
     conn = FakeConn({1: "Ayam Woku"})
@@ -290,7 +346,7 @@ def test_embed_pending_respects_limit(monkeypatch):
     monkeypatch.setattr(
         embed_module,
         "embed_texts",
-        lambda model, texts, **kwargs: [vector(1.0) for _ in texts],
+        lambda model, texts, **kwargs: [vector(0) for _ in texts],
     )
     conn = FakeConn({1: "a", 2: "b", 3: "c"})
 

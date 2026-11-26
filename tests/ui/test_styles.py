@@ -221,3 +221,11 @@ def test_reduced_motion_freezes_dots_and_caret():
 def test_stream_text_keeps_model_newlines_and_stays_screen_reader_silent():
     assert "white-space:pre-wrap" in _rule(".rq-stream-text")
     assert "clip:rect(0 0 0 0)" in _rule(".rq-sr-only")
+
+
+def test_mobile_thread_stays_scrollable_and_never_overflows_composer():
+    mobile = styles.CSS.split("@media (max-width:820px)", 1)[1]
+
+    assert "overflow:visible" not in mobile
+    assert "overflow-y:auto!important" in mobile
+    assert "calc(100dvh - 230px)!important" in mobile

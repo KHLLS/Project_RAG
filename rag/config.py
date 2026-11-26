@@ -197,8 +197,8 @@ def embedding_config(
     )
 
 
-def pg_dsn(*, env: dict[str, str] | None = None) -> str:
-    values = os.environ if env is None else env
+def pg_dsn(*, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE) -> str:
+    values = load_env(env=env, env_file=env_file)
     dsn = (values.get("PG_DSN") or "").strip()
     if not dsn:
         raise ConfigError(

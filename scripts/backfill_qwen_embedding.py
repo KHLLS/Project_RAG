@@ -1,17 +1,9 @@
 """Backfill `chunks.embedding_qwen` with Qwen3 vectors from the Kenari API.
 
-Operational script, not a runtime path: `rag/embed.py` stays the runtime writer
-and lane `ai-eng` owns it. This script exists once, for the shadow-column
-migration (spec `embedding-qwen3-kenari`, Solution 2-3; ADR 0005): add
-`embedding_qwen vector(1024)`, fill it, then build its HNSW index (005).
-
-Idempotent by construction: rows are selected while `embedding_qwen` is NULL or
-has a dimension other than 1024, so a rerun after an interruption writes the
-rest and nothing else. One batch is at most 64 texts and commits on its own.
-
-HTTP goes through `rag.transport.post_json`, so there is no new dependency and
-the error messages stay status-only. The key, the request headers, and raw
-vectors never reach a log line or an exception message.
+Operational wrapper over `rag.config.embedding_config` and `rag.embed`: adds
+`--dry-run` for the shadow-column migration (spec `embedding-qwen3-kenari`,
+ADR 0005) while reusing the runtime's SQL predicates, vector guards, and
+`vector_literal`.
 
 Run: `python scripts/backfill_qwen_embedding.py --limit 64` with `PG_DSN`,
 `KENARI_BASE_URL`, and `KENARI_API_KEY` in the environment or `.env`; the DSN
@@ -26,40 +18,24 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-# `python scripts/backfill_qwen_embedding.py` puts `scripts/` on sys.path, not the
-# repo root, so `rag.*` would not import. Run as `-m` would avoid this, but the
-# operator command in the spec is the plain path form.
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from rag.config import ConfigError, load_env, pg_dsn  # noqa: E402
+from rag.config import ConfigError, KenariEmbeddingConfig, embedding_config, load_env, pg_dsn  # noqa: E402
 from rag.db import DatabaseError, connect  # noqa: E402
+from rag.embed import (  # noqa: E402
+    BATCH_SIZE,
+    COUNT_SQL,
+    EMBEDDING_DIM,
+    MODEL_NAME as DEFAULT_MODEL,
+    PENDING_SQL,
+    UPDATE_SQL,
+    count_pending,
+    embed_texts,
+    vector_literal,
+)
 from rag.transport import KenariError, post_json  # noqa: E402
-
-DEFAULT_MODEL = "qwen3-embedding-0.6b"
-EMBEDDING_DIM = 1024
-BATCH_SIZE = 64
-
-PENDING_SQL = """
-SELECT id, content
-FROM chunks
-WHERE embedding_qwen IS NULL OR vector_dims(embedding_qwen) <> %s
-ORDER BY id
-LIMIT %s
-"""
-
-COUNT_SQL = """
-SELECT count(*)
-FROM chunks
-WHERE embedding_qwen IS NULL OR vector_dims(embedding_qwen) <> %s
-"""
-
-UPDATE_SQL = """
-UPDATE chunks
-SET embedding_qwen = %s::vector
-WHERE id = %s
-"""
 
 Logger = Callable[[str], Any]
 PostJson = Callable[..., dict[str, Any]]
@@ -70,21 +46,12 @@ class BackfillError(RuntimeError):
 
 
 def kenari_settings(values: dict[str, str]) -> tuple[str, str, str]:
-    """Return (base_url, api_key, model) from settings; refuse half a config."""
-    base_url = (values.get("KENARI_BASE_URL") or "").strip().rstrip("/")
-    api_key = (values.get("KENARI_API_KEY") or "").strip()
-    model = (values.get("KENARI_EMBEDDING_MODEL") or "").strip() or DEFAULT_MODEL
-    if not base_url:
-        raise BackfillError(
-            "KENARI_BASE_URL belum diset. Isi variabel environment atau baris di "
-            ".env repo, lalu jalankan ulang."
-        )
-    if not api_key:
-        raise BackfillError(
-            "KENARI_API_KEY belum diset. Isi variabel environment atau baris di "
-            ".env repo (berkas itu tidak masuk git), lalu jalankan ulang."
-        )
-    return base_url, api_key, model
+    """Return (base_url, api_key, model) via `rag.config.embedding_config`."""
+    try:
+        cfg = embedding_config(env=values)
+    except ConfigError as exc:
+        raise BackfillError(str(exc)) from exc
+    return cfg.base_url, cfg.api_key, cfg.model
 
 
 def embed_batch(
@@ -95,55 +62,16 @@ def embed_batch(
     model: str = DEFAULT_MODEL,
     post: PostJson | None = None,
 ) -> list[list[float]]:
-    """One `/embeddings` request; vectors in input order, restored via `index`."""
-    texts = list(texts)
-    if not texts:
-        return []
-    if len(texts) > BATCH_SIZE:
-        raise BackfillError(
-            f"satu request embeddings maksimum {BATCH_SIZE} teks; diminta {len(texts)}"
-        )
-
-    send = post or post_json
-    response = send(
-        f"{base_url}/embeddings",
-        {"model": model, "input": texts},
+    """Delegate `/embeddings` call and vector validation to `rag.embed`."""
+    cfg = KenariEmbeddingConfig(
+        base_url=base_url.rstrip("/"),
         api_key=api_key,
+        model=model,
     )
-
-    data = response.get("data")
-    if not isinstance(data, list) or len(data) != len(texts):
-        got = len(data) if isinstance(data, list) else 0
-        raise BackfillError(
-            f"respons embeddings tidak lengkap: {got} dari {len(texts)} vektor"
-        )
-
-    vectors: list[list[float] | None] = [None] * len(texts)
-    for item in data:
-        index = item.get("index") if isinstance(item, dict) else None
-        embedding = item.get("embedding") if isinstance(item, dict) else None
-        if not isinstance(index, int) or not 0 <= index < len(texts):
-            raise BackfillError("respons embeddings memuat index di luar rentang input")
-        if vectors[index] is not None:
-            raise BackfillError(f"respons embeddings memuat index {index} dua kali")
-        if not isinstance(embedding, list) or len(embedding) != EMBEDDING_DIM:
-            got = len(embedding) if isinstance(embedding, list) else "bukan array"
-            raise BackfillError(
-                f"respons embeddings memuat vektor {got} dimensi, skema butuh "
-                f"{EMBEDDING_DIM}; vektor tidak dipotong atau di-pad"
-            )
-        vectors[index] = [float(value) for value in embedding]
-
-    if any(vector is None for vector in vectors):
-        raise BackfillError("respons embeddings tidak lengkap: ada index yang hilang")
-    return [vector for vector in vectors if vector is not None]
-
-
-def count_pending(conn: Any) -> int:
-    with conn.cursor() as cursor:
-        cursor.execute(COUNT_SQL, (EMBEDDING_DIM,))
-        row = cursor.fetchone()
-    return int(row[0])
+    try:
+        return embed_texts(cfg, texts, post=post or post_json)
+    except ValueError as exc:
+        raise BackfillError(str(exc)) from exc
 
 
 def backfill(
@@ -158,12 +86,7 @@ def backfill(
     post: PostJson | None = None,
     log: Logger = print,
 ) -> int:
-    """Write pending `embedding_qwen` values; return rows written.
-
-    Each batch commits, so an interruption keeps finished work and the next run
-    continues from the pending predicate. No retry loop: a 429 or a 5xx stops the
-    run with its status in the message, and the operator reruns it.
-    """
+    """Write pending `embedding_qwen` values; return rows written."""
     if not 1 <= batch_size <= BATCH_SIZE:
         raise ValueError(f"batch_size must be between 1 and {BATCH_SIZE}, got {batch_size}")
 
@@ -176,7 +99,7 @@ def backfill(
     while limit is None or written < limit:
         want = batch_size if limit is None else min(batch_size, limit - written)
         with conn.cursor() as cursor:
-            cursor.execute(PENDING_SQL, (EMBEDDING_DIM, want))
+            cursor.execute(PENDING_SQL, (want,))
             rows = cursor.fetchall()
         if not rows:
             break
@@ -189,7 +112,7 @@ def backfill(
             post=post,
         )
         params = [
-            ("[" + ",".join(str(float(value)) for value in vector) + "]", row_id)
+            (vector_literal(vector), row_id)
             for (row_id, _content), vector in zip(rows, vectors)
         ]
         with conn.cursor() as cursor:
@@ -197,7 +120,8 @@ def backfill(
         conn.commit()
 
         written += len(rows)
-        log(f"backfill: {written} chunk ditulis, {pending - written} tersisa")
+        remaining = max(0, pending - written)
+        log(f"backfill: {written} chunk ditulis, {remaining} tersisa")
     return written
 
 

@@ -21,7 +21,9 @@ from another lane.
 from __future__ import annotations
 
 import argparse
+import math
 import os
+import threading
 from dataclasses import replace
 from typing import Any, Callable, Iterable
 
@@ -99,7 +101,11 @@ def load_model(name: str | None = None) -> Any:
 
 
 def embed_texts(
-    model: Any, texts: Iterable[str], *, batch_size: int = BATCH_SIZE
+    model: Any,
+    texts: Iterable[str],
+    *,
+    batch_size: int = BATCH_SIZE,
+    post: Callable[..., dict[str, Any]] | None = None,
 ) -> list[list[float]]:
     """Embed `texts` in one `/embeddings` request, returning vectors in input order.
 
@@ -119,13 +125,39 @@ def embed_texts(
             f"satu request embeddings maksimum {limit} teks; diminta {len(items)}"
         )
 
-    response = transport.post_json(
+    send = post or transport.post_json
+    response = send(
         model.endpoint("embeddings"),
         {"model": model.model, "input": items},
         api_key=model.api_key,
         timeout=EMBEDDING_TIMEOUT,
     )
     return _ordered_vectors(response, len(items))
+
+
+def _validated_vector(embedding: Any) -> list[float]:
+    if not isinstance(embedding, list) or len(embedding) != EMBEDDING_DIM:
+        got = len(embedding) if isinstance(embedding, list) else "bukan array"
+        raise ValueError(
+            f"respons embeddings memuat vektor {got} dimensi, skema butuh "
+            f"{EMBEDDING_DIM}; vektor tidak dipotong atau di-pad"
+        )
+    parsed: list[float] = []
+    squared_sum = 0.0
+    for value in embedding:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise ValueError("respons embeddings memuat nilai vektor non-numerik")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("respons embeddings memuat nilai vektor tidak berhingga")
+        parsed.append(number)
+        squared_sum += number * number
+    norm = math.sqrt(squared_sum)
+    if not 0.95 <= norm <= 1.05:
+        raise ValueError(
+            f"respons embeddings memuat vektor tidak ternormalisasi L2 (norm={norm:.3f})"
+        )
+    return parsed
 
 
 def _ordered_vectors(response: Any, expected: int) -> list[list[float]]:
@@ -157,14 +189,7 @@ def _ordered_vectors(response: Any, expected: int) -> list[list[float]]:
             )
         if vectors[index] is not None:
             raise ValueError(f"respons embeddings memuat index {index} dua kali")
-        embedding = item.get("embedding")
-        if not isinstance(embedding, list) or len(embedding) != EMBEDDING_DIM:
-            got = len(embedding) if isinstance(embedding, list) else "bukan array"
-            raise ValueError(
-                f"respons embeddings memuat vektor {got} dimensi, skema butuh "
-                f"{EMBEDDING_DIM}; vektor tidak dipotong atau di-pad"
-            )
-        vectors[index] = [float(value) for value in embedding]
+        vectors[index] = _validated_vector(item.get("embedding"))
 
     if any(vector is None for vector in vectors):
         raise ValueError("respons embeddings tidak lengkap: ada index yang hilang")
@@ -188,6 +213,10 @@ def count_pending(conn: Any) -> int:
     return int(row[0])
 
 
+_verified_lock = threading.Lock()
+_verified_conns: set[tuple[int, Any]] = set()
+
+
 def ensure_embedded(conn: Any) -> None:
     """Raise `EmbeddingIncompleteError` unless every chunk has a Qwen vector.
 
@@ -196,10 +225,22 @@ def ensure_embedded(conn: Any) -> None:
     per-row dimension scan. Retrieval calls this before touching the vector
     index: a half-built index silently ranks from a subset, which reads like a
     wrong answer rather than a setup problem.
+
+    Once verified `0` on a real open persistent connection (`conn.closed is
+    False`), subsequent queries on that connection skip the extra round-trip.
     """
+    cacheable = getattr(conn, "closed", None) is False
+    key = (id(conn), count_pending)
+    if cacheable:
+        with _verified_lock:
+            if key in _verified_conns:
+                return
     pending = count_pending(conn)
     if pending > 0:
         raise EmbeddingIncompleteError(pending)
+    if cacheable:
+        with _verified_lock:
+            _verified_conns.add(key)
 
 
 def embed_pending(

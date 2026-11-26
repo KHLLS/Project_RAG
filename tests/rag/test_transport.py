@@ -1,44 +1,28 @@
-"""Contract tests for rag.transport.post_json: headers in, secrets out of errors."""
+"""Contract tests for rag.transport.post_json: headers, keep-alive, secret safety."""
 
 import json
-import urllib.error
 
+import httpx
 import pytest
 
 from rag import transport
 from rag.transport import KenariError, post_json
 
 
-class FakeResponse:
-    def __init__(self, body: bytes):
-        self._body = body
-
-    def read(self) -> bytes:
-        return self._body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc_info):
-        return False
-
-
-def _capture(monkeypatch, *, body=b'{"ok": true}', error=None):
-    seen = {}
-
-    def fake_urlopen(request, timeout=None):
-        seen["request"] = request
-        seen["timeout"] = timeout
-        if error is not None:
-            raise error
-        return FakeResponse(body)
-
-    monkeypatch.setattr(transport.urllib.request, "urlopen", fake_urlopen)
-    return seen
+def _mock_client(monkeypatch, handler):
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(transport, "_client", client)
+    return client
 
 
 def test_extra_headers_are_merged_into_the_request(monkeypatch):
-    seen = _capture(monkeypatch)
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["headers"] = dict(request.headers)
+        return httpx.Response(200, json={"ok": True})
+
+    _mock_client(monkeypatch, handler)
 
     post_json(
         "https://opencode.ai/zen/go/v1/chat/completions",
@@ -50,7 +34,7 @@ def test_extra_headers_are_merged_into_the_request(monkeypatch):
         },
     )
 
-    headers = {k.lower(): v for k, v in seen["request"].header_items()}
+    headers = {k.lower(): v for k, v in seen["headers"].items()}
     assert headers["authorization"] == "Bearer oc-secret"
     assert headers["user-agent"] == "project-nlp-rag/1.0"
     assert headers["x-opencode-session"] == "sesi-a"
@@ -58,22 +42,24 @@ def test_extra_headers_are_merged_into_the_request(monkeypatch):
 
 
 def test_request_body_is_json(monkeypatch):
-    seen = _capture(monkeypatch)
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content.decode("utf-8"))
+        return httpx.Response(200, json={"ok": True})
+
+    _mock_client(monkeypatch, handler)
 
     post_json("https://example.test/chat", {"model": "m"}, api_key="k")
 
-    assert json.loads(seen["request"].data.decode("utf-8")) == {"model": "m"}
+    assert seen["body"] == {"model": "m"}
 
 
 def test_http_error_does_not_leak_key_or_extra_headers(monkeypatch):
-    error = urllib.error.HTTPError(
-        "https://opencode.ai/zen/go/v1/chat/completions",
-        403,
-        "Forbidden",
-        {},
-        None,
-    )
-    _capture(monkeypatch, error=error)
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": "forbidden"})
+
+    _mock_client(monkeypatch, handler)
 
     with pytest.raises(KenariError) as excinfo:
         post_json(
@@ -93,7 +79,21 @@ def test_http_error_does_not_leak_key_or_extra_headers(monkeypatch):
 
 
 def test_transport_error_message_is_stable(monkeypatch):
-    _capture(monkeypatch, error=urllib.error.URLError("boom"))
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom", request=request)
+
+    _mock_client(monkeypatch, handler)
 
     with pytest.raises(KenariError, match="tidak bisa dihubungi"):
         post_json("https://example.test/chat", {}, api_key="oc-secret")
+
+
+def test_get_client_reuses_persistent_httpx_client(monkeypatch):
+    monkeypatch.setattr(transport, "_client", None)
+    try:
+        first = transport._get_client()
+        second = transport._get_client()
+        assert first is second
+        assert not first.is_closed
+    finally:
+        transport.close_client()

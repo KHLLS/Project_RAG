@@ -1,25 +1,52 @@
-"""HTTP POST seam shared by the chef client and the System One guardrail.
+"""HTTP POST seam shared by the chef client, embeddings, and System One guardrail.
 
-Only the stdlib is used: the repo does not need another HTTP dependency for two
-JSON calls. `extra_headers` carries what a gateway requires beyond the bearer
-token (OpenCode Go needs `User-Agent` and `x-opencode-session`). Errors carry a
-short, user-readable message built from the status code only and never include
-the request headers, so neither the bearer token nor a session id can leak into
-a log line.
+Uses a persistent `httpx.Client` (HTTP keep-alive pool) so consecutive calls to
+OpenCode Go and Kenari reuse TLS/TCP connections instead of handshaking on every
+turn. `extra_headers` carries what a gateway requires beyond the bearer token
+(OpenCode Go needs `User-Agent` and `x-opencode-session`). Errors carry a short,
+user-readable message built from the status code only and never include request
+headers, so neither the bearer token nor a session id can leak into a log line.
 """
 
 from __future__ import annotations
 
-import json
-import urllib.error
-import urllib.request
+import threading
 from typing import Any
+
+import httpx
 
 DEFAULT_TIMEOUT = 60
 
+_client_lock = threading.Lock()
+_client: httpx.Client | None = None
+
 
 class KenariError(RuntimeError):
-    """Kenari could not be reached or answered with a non-2xx status."""
+    """Kenari or OpenCode could not be reached or answered with a non-2xx status."""
+
+
+def _get_client() -> httpx.Client:
+    global _client
+    if _client is None or _client.is_closed:
+        with _client_lock:
+            if _client is None or _client.is_closed:
+                _client = httpx.Client(
+                    limits=httpx.Limits(
+                        max_keepalive_connections=10,
+                        max_connections=20,
+                        keepalive_expiry=120.0,
+                    ),
+                )
+    return _client
+
+
+def close_client() -> None:
+    """Close the shared keep-alive HTTP client if open."""
+    global _client
+    with _client_lock:
+        if _client is not None and not _client.is_closed:
+            _client.close()
+        _client = None
 
 
 def post_json(
@@ -37,25 +64,24 @@ def post_json(
     }
     if extra_headers:
         headers.update(extra_headers)
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = response.read()
-    except urllib.error.HTTPError as exc:
-        raise KenariError(_error_message(exc.code)) from None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        response = _get_client().post(
+            url,
+            json=payload,
+            headers=headers,
+            timeout=timeout,
+        )
+    except (httpx.HTTPError, TimeoutError, OSError) as exc:
         raise KenariError(
             "Layanan resep sedang tidak bisa dihubungi. Coba lagi sebentar lagi."
         ) from exc
 
+    if response.status_code >= 400:
+        raise KenariError(_error_message(response.status_code)) from None
+
     try:
-        data = json.loads(body)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        data = response.json()
+    except (ValueError, UnicodeDecodeError) as exc:
         raise KenariError(
             "Layanan resep mengirim jawaban yang tidak bisa dibaca. Coba lagi."
         ) from exc
