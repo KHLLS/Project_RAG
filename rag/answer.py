@@ -99,30 +99,12 @@ def _mentions_source(text: str) -> bool:
         )
     )
 
-# A18: a discovery question asks for ideas, not one named dish, so the UI renders
-# a prose card and clears the context bar. `apa yang cepat` is covered by
-# `cepat`. A new-recipe marker wins over every entry here, so "resep rendang
-# cepat" stays a specific recipe. The dataset has no duration column, so this
-# predicate never implies a fastest-recipe ranking.
+# A18: a discovery question asks for ideas, not one named dish; a new-recipe marker
+# wins over every entry here. No duration column, so no "fastest" ranking.
 _DISCOVERY_MARKERS = (
-    "masak apa",
-    "cepat",
-    "praktis",
-    "maneh",
-    "bergizi",
-    "murah",
-    "mudah",
-    "gampang",
-    "simpel",
-    "sehat",
-    # Recommendation words: "yang mirip X tapi bukan X" asks for other dishes, so
-    # it must not ride on the recipe on the table.
-    "mirip",
-    "rekomendasi",
-    "alternatif",
-    "serupa",
-    "sejenis",
-    "selain",
+    "masak apa", "cepat", "praktis", "maneh", "bergizi", "murah", "mudah", "gampang",
+    "simpel", "sehat",  # rec words = other dishes; never ride on the table recipe
+    "mirip", "rekomendasi", "alternatif", "serupa", "sejenis", "selain",
 )
 
 
