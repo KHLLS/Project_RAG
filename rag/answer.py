@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from langchain_core.runnables import RunnableLambda, RunnableParallel
 
@@ -435,16 +435,7 @@ def answer(
                 return None, Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery)
 
         parallel_out = RunnableParallel(
-            gate=RunnableLambda(
-                lambda q: _safe_gate(
-                    gate_in_fn,
-                    _gate_input_text(
-                        q,
-                        target_recipe_id=target_recipe_id,
-                        in_conversation=in_conversation,
-                    ),
-                )
-            ),
+            gate=_gate_runnable(gate_in_fn, target_recipe_id, in_conversation),
             agent=RunnableLambda(lambda _: _run_agent_safe()),
         ).invoke(text)
 
@@ -487,15 +478,7 @@ def answer(
                 Answer(chef.STANDARD_REPLY, (), gate_out.verdict.value, None),
                 started,
             )
-        sources = tuple(
-            Source(
-                recipe_id=r.recipe_id,
-                title=r.title,
-                source_url=r.source_url,
-                loves=r.loves,
-            )
-            for r in recipes
-        )
+        sources = _sources_from(recipes)
         return _finish(
             Answer(
                 reply,
@@ -508,16 +491,7 @@ def answer(
         )
 
     outcome = RunnableParallel(
-        gate=RunnableLambda(
-            lambda q: _safe_gate(
-                gate_in_fn,
-                _gate_input_text(
-                    q,
-                    target_recipe_id=target_recipe_id,
-                    in_conversation=in_conversation,
-                ),
-            )
-        ),
+        gate=_gate_runnable(gate_in_fn, target_recipe_id, in_conversation),
         retrieval=RunnableLambda(
             lambda q: _safe_retrieve(
                 retrieve_fn,
@@ -590,15 +564,7 @@ def answer(
             started,
         )
 
-    sources = tuple(
-        Source(
-            recipe_id=recipe.recipe_id,
-            title=recipe.title,
-            source_url=recipe.source_url,
-            loves=recipe.loves,
-        )
-        for recipe in recipes
-    )
+    sources = _sources_from(recipes)
     return _finish(
         Answer(
             reply,
@@ -654,6 +620,24 @@ def _gate_input_text(
             f"Pesan pengguna: {text}"
         )
     return text
+
+
+def _gate_runnable(
+    gate_fn: Callable[..., systemone.Decision],
+    target_recipe_id: str | None,
+    in_conversation: bool,
+) -> RunnableLambda:
+    """The input gate as an LCEL step, carrying follow-up context into it."""
+    return RunnableLambda(
+        lambda q: _safe_gate(
+            gate_fn,
+            _gate_input_text(
+                q,
+                target_recipe_id=target_recipe_id,
+                in_conversation=in_conversation,
+            ),
+        )
+    )
 
 
 def _safe_expand(
@@ -714,6 +698,19 @@ def _safe_gate(gate_fn: Callable[..., systemone.Decision], *args: Any) -> system
             systemone.Verdict.REVIEW, {}, "guardrail mengembalikan tipe tak dikenal"
         )
     return decision
+
+
+def _sources_from(recipes: Iterable[Any]) -> tuple[Source, ...]:
+    """The answer's sources, one per recipe, in retrieval order."""
+    return tuple(
+        Source(
+            recipe_id=recipe.recipe_id,
+            title=recipe.title,
+            source_url=recipe.source_url,
+            loves=recipe.loves,
+        )
+        for recipe in recipes
+    )
 
 
 def _finish(result: Answer, started: float) -> Answer:

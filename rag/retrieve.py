@@ -1,71 +1,20 @@
-"""Retrieval seam: hybrid vector+title scoring -> 3 recipes with all chunks.
+"""Hybrid retrieval seam: top-3 recipes, each with all of its chunks.
 
-ADR 0002/OPEN-7: a chunk's rank is `VECTOR_WEIGHT * cosine + LEXICAL_WEIGHT *
-trigram(title)` computed by one scored statement over index-nominated
-candidates, because pure vector retrieval scored 0.167 hit-rate@5 on held-out
-titles while trigram catches spelling and dish-name variants the multilingual
-embedding misses.
+One scored statement fuses two signals per chunk,
+`VECTOR_WEIGHT * cosine + LEXICAL_WEIGHT * trigram(title)`, over ids
+nominated by `chunks_embedding_hnsw_idx` and `chunks_title_trgm_idx`.
+Hits group per `recipe_id`; recipes rank by best `score`, then `distance`,
+then `first_seen`; `loves` / `source_url` are citation only, never ranking.
+Candidate caps are constants, `MAX_CANDIDATES` refuses more ids than the caps
+can nominate, and capped candidates can silently answer a different twelve:
+`_search` proves every dropped chunk harmless (exactness guard) and falls
+back to `FULL_SEARCH_SQL` over every embedded chunk when it cannot.
 
-Spec A5: chunk hits are grouped per `recipe_id` and the three best recipes are
-returned with every chunk they own, so ingredients and steps travel together.
-The hybrid score orders the recipes too (reviewer finding, 24 Nov): ranking by
-cosine distance alone let a chunk with a worse title match win, so the best
-chunk `score` per recipe is the first sort key, `distance` the second, and
-`first_seen` the last. `loves` and `source_url` are provenance, never ranking
-signals.
+Routing runs only on a finished index: `ensure_embedded` gates both the
+`recipe_id` follow-up (A12) and the similarity path, so a partial embed run
+fails loudly instead of answering from a subset.
 
-The fused score used to run over all 29,610 chunks before `ORDER BY`, so the
-HNSW index could not order anything and every retrieval paid a sequential scan
-(~0.38 s in `EXPLAIN ANALYZE`). `_search` now nominates candidates from the two
-indexes that already exist and scores only those: `CANDIDATE_SQL` takes the
-nearest `VECTOR_CANDIDATES` vectors through `chunks_embedding_hnsw_idx` and the
-`TRIGRAM_CANDIDATES` most similar titles above the pg_trgm threshold through
-`chunks_title_trgm_idx`. The scored statement keeps the same fused formula and
-final order, but receives the candidate ids as a bigint array, so a
-full-collection subquery cannot come back without the new tests failing.
-Candidate caps are constants, the vector cap stays below the point where the
-planner abandons the HNSW index (700 at 29,610 rows), and `_search` refuses more
-ids than the two caps can nominate (`MAX_CANDIDATES`).
-
-Both branches are capped because the pg_trgm threshold is not a row limit: it is
-a similarity floor, so a generic query such as `ayam` matched 984 titles at
-threshold 0.3 and the trigram side grew with the collection. Ordering by
-`similarity(title, …) DESC` inside the branch keeps the titles that can win the
-fused score and drops only the tail.
-
-A candidate cap is not free, and the uncapped trigram branch was hiding it:
-`resep` used to return `sapi:548` ("Rawon Sapi Resep Emak") first, a chunk whose
-title similarity (0.286) is below the `%` threshold and whose distance (0.651)
-is beyond the 600th nearest, so it is outside both branches. Scoring candidates
-alone would silently answer a different twelve. `_search` therefore proves every
-dropped chunk harmless before trusting the capped rows, and runs
-`FULL_SEARCH_SQL` — the same formula over every embedded chunk — when it cannot.
-
-That proof cannot lean on the HNSW branch's own cut. HNSW is approximate: with
-`hnsw.ef_search = 600` and `LIMIT 600` the 600th distance it reports is an upper
-bound on the true 600th distance, not a lower bound on the distance of what it
-missed, and the misses are real (`masakan` dropped four ids of the exact top
-600, the closest at 0.1652 against a reported cut of 0.1928). What *is* exact is
-the trigram side: the branch sorts every title that passes `%` by similarity
-before its cap, so a dropped chunk has `similarity <= similarity_cut`. Two
-checks follow. First, a twelfth score above `vector_weight + lexical_weight *
-similarity_cut` cannot be reached even by a dropped chunk at distance zero, so
-the capped rows stand with no extra query. Second, below that ceiling only
-chunks inside `distance < 1 - (twelfth - lexical_weight * similarity_cut) /
-vector_weight` could still beat the twelfth, and one exact `EXISTS` query over
-`chunks` settles whether any non-candidate sits in that band (~0.08 s, a
-sequential distance range the HNSW index cannot answer). No row in the band
-means the capped twelve are the full scan's twelve. The guard is exact without
-assuming HNSW found true neighbours, and the scan it occasionally pays is
-cheaper than the ~0.21 s statement it replaces.
-
-`retrieve(query, recipe_id=…)` serves follow-up questions (A12): the last recipe
-is fetched by id, without embedding the query or rewriting it.
-
-Retrieval runs only on a finished index: `embed.ensure_embedded` is checked at
-the entry point, before the `recipe_id` / similarity branch, so a partial
-`python -m rag.embed` run fails loudly instead of answering from a subset of the
-collection. The `recipe_id` path and the similarity fallback are both gated.
+See `docs/adr/0007-retrieval-exactness-guard.md` for the proof and history.
 """
 
 from __future__ import annotations
@@ -85,18 +34,13 @@ CHUNK_LIMIT = 12
 RECIPE_LIMIT = 3
 CHUNK_TYPE_ORDER = {"bahan": 0, "langkah": 1, "lengkap": 2}
 
-# Candidate breadth for `_search`, one cap per index. The vector cap stays
-# below 700 while the collection is ~30k rows: at 800 the planner switches the
-# nearest-vector branch to a parallel seq scan. The trigram cap is needed
-# because `pg_trgm.similarity_threshold` is a similarity floor, not a row
-# limit: `ayam` matched 984 titles at threshold 0.3 and a more generic query
-# would match more, so the branch sorts by similarity and stops at the cap.
+# One cap per candidate index: vector stays under 700 (~30k rows; at 800 the planner trades HNSW
+# for a parallel seq scan). Trigram caps a similarity floor, not a row limit (`ayam` matched 984).
 VECTOR_CANDIDATES = 600
 TRIGRAM_CANDIDATES = 600
 
-# The most ids the two branches can hand to the scored statement: their union
-# cannot exceed the sum. `_search` refuses anything larger, so an id list that
-# slipped past the caps cannot turn into SQL text either.
+# The most ids the two branches can hand to the scored statement; `_search` refuses
+# anything larger, so an id list that slipped past the caps cannot reach SQL text.
 MAX_CANDIDATES = VECTOR_CANDIDATES + TRIGRAM_CANDIDATES
 
 # ADR 0002 initial weights. `evals.recall.evaluate` forwards its own weights
@@ -243,43 +187,27 @@ CROSS JOIN (
 
 
 SEARCH_SQL = _search_sql(VECTOR_WEIGHT, LEXICAL_WEIGHT)
-# The pre-refactor statement: same formula and order over every embedded chunk.
-# `_search` falls back to it when the candidate set cannot be proven to contain
-# the top twelve, so the capped plan never changes which chunks win.
+# The pre-refactor statement over every embedded chunk; `_search` falls back to
+# it when the candidates cannot be proven to hold the top twelve, so the winner never changes.
 FULL_SEARCH_SQL = _search_sql(VECTOR_WEIGHT, LEXICAL_WEIGHT, candidates=False)
 CANDIDATE_SQL = _candidate_sql()
 
-# pgvector honours `hnsw.ef_search` as the ceiling on rows an index scan may
-# return; below the LIMIT the candidate set would silently shrink. The widening
-# is scoped to whatever the caller already holds: inside a transaction it is
-# `SET LOCAL`, so the session value is never touched and the caller's own
-# `SET LOCAL 20` still expires at commit; on an autocommit connection, where
-# `SET LOCAL` would be ignored with a warning, it is a plain `SET`. Either way
-# `_candidates` puts the value back before returning: `evals.recall` runs 25
-# queries on one connection and must not leave a widened search behind. `RESET`
-# restores the server default (40) and is only the right answer when the session
-# was already there; a value the caller set (100) is restored with `SET`.
+# `hnsw.ef_search` caps the rows an index scan may return; below the LIMIT the candidate set
+# would silently shrink. Widening scope and restore live in `_candidates`/`_restore_statement`.
 _EF_SEARCH_RESET_SQL = "RESET hnsw.ef_search"
-# `SHOW` in its function form plus the setting's real source. A backend that has
-# not loaded pgvector yet has no such parameter, so both columns are NULL there:
-# NULL means "this backend does not know the parameter", not "this session never
-# set it". A loaded backend at the server default reports `('40', 'default')`,
-# and one where the caller ran `SET` or `SET LOCAL` reports `('100', 'session')`.
+# `SHOW` in function form plus the setting's real source; both are NULL while the
+# backend has not loaded pgvector: the parameter is unknown, not "never set here".
 _EF_SEARCH_READ_SQL = """
 SELECT current_setting('hnsw.ef_search', true),
        (SELECT source FROM pg_settings WHERE name = 'hnsw.ef_search')
 """
-# psycopg.pq.TransactionStatus. Values: IDLE, ACTIVE, INTRANS, INERROR, UNKNOWN.
-# Read from libpq's local status, not with a SQL probe: a failed transaction
-# rejects every statement, including the one that would ask whether it failed.
+# psycopg.pq.TransactionStatus values, read from libpq's local status, not a SQL
+# probe: a failed transaction rejects every statement, including the one asking.
 _IDLE = 0
 _INERROR = 3
 
-# The exact half of the exactness guard: does any chunk outside the candidate
-# set sit inside the thin distance band from which it could still beat the
-# twelfth score? The predicate is a range on the cosine distance, so no index
-# can answer it; this is a sequential scan, measured at ~0.08 s, which is still
-# less than the ~0.21 s full scored statement it usually replaces.
+# The exact half of the guard: any non-candidate inside the distance band that could still beat
+# the twelfth? No index answers a cosine range scan; ~0.08 s vs the ~0.21 s full statement.
 _RISK_SQL = """
 SELECT EXISTS (
     SELECT 1
@@ -698,32 +626,14 @@ def _capped_rows_are_safe(
     vector_weight: float,
     lexical_weight: float,
 ) -> bool:
-    """Can no chunk outside the candidates enter or reorder the capped `limit`?
+    """Prove no chunk outside the candidates can enter or reorder the capped `limit`.
 
-    Two checks, neither of them assuming anything about HNSW recall. The first
-    is free; the second is exact and costs a ~0.08 s sequential scan.
+    1. A dropped chunk has `similarity <= similarity_cut`, so it scores at most `vector_weight + lexical_weight * similarity_cut`; a twelfth strictly above that ceiling is safe with no extra query.
+    2. Below the ceiling only `distance < 1 - (twelfth - lexical_weight * similarity_cut) / vector_weight` can still win; one exact inclusive `EXISTS` query (`_RISK_SQL`) settles the band.
 
-    1. A dropped chunk has `similarity <= similarity_cut`: the trigram branch
-       sorts every `%` match by similarity before its cap, and a chunk that
-       failed `%` sits under the threshold the statement reports as the cut.
-       Cosine distance is never below zero, so its fused score is at most
-       `vector_weight + lexical_weight * similarity_cut`. A twelfth score
-       strictly above that ceiling cannot be tied or beaten.
+    Any doubt (unfilled vector branch, fewer rows than `limit`, no similarity cut) returns `False` and the caller pays the full statement.
 
-    2. Below the ceiling, a dropped chunk can only win from a narrow distance
-       band. Solving the fused formula at the worst allowed similarity gives
-       `distance < 1 - (twelfth_score - lexical_weight * similarity_cut) /
-       vector_weight`; one exact query over `chunks` says whether any
-       non-candidate sits in that band (inclusive, so a tie cannot slip through
-       either). No row in the band means every dropped chunk scores at most the
-       twelfth, and the capped rows are the full scan's answer.
-
-    The old version used the HNSW branch's maximum distance as the band's lower
-    edge. That number is not a lower bound on the distance of a chunk the branch
-    missed, so the proof it offered was void; the band query costs little enough
-    to be exact instead. Any doubt — an unfilled vector branch, fewer rows than
-    `limit`, no similarity cut — returns `False` and the caller pays for the
-    full statement.
+    See `docs/adr/0007-retrieval-exactness-guard.md`.
     """
     if similarity_cut is None:
         return False
@@ -739,10 +649,8 @@ def _capped_rows_are_safe(
         return False
     risk_distance = 1 - (twelfth - lexical_weight * cut) / vector_weight
     with conn.cursor() as cursor:
-        # The guard and the statement already share one rounded weight pair; the
-        # margin only covers double-precision noise between this formula and the
-        # server's evaluation, so a chunk at the band's edge is checked, not
-        # skipped.
+        # The 1e-6 margin covers float noise between this formula and the server's
+        # evaluation, so a chunk at the band's edge is checked, not skipped.
         cursor.execute(_RISK_SQL, (candidate_ids, vector_literal, risk_distance + 1e-6))
         return not cursor.fetchone()[0]
 
@@ -909,10 +817,8 @@ def _startup_warm_up() -> None:
         pass
 
 
-# Opt-in startup warm-up: resolve the Kenari embedding settings and wake the
-# guardrail container on a daemon thread before the first question. Import stays
-# cheap and silent unless the operator sets the flag, so tests and
-# `python -m rag.embed` never warm here.
+# Opt-in warm-up (embedding settings plus guardrail wake) on a daemon thread; off
+# unless the operator sets the flag, so tests and `python -m rag.embed` never warm here.
 if _warmup_enabled():
     threading.Thread(
         target=_startup_warm_up, name="embedding-warmup", daemon=True

@@ -44,9 +44,8 @@ KIND_ERROR = "error"
 # first, for one Streamlit session only.
 RECENT_LIMIT = 5
 
-# Title words about the format of a recipe, not the dish: a title that opens with
-# one of these (19 of 15.641 do) must not become a name key, or every question
-# containing "resep" would match it.
+# These title words name a recipe format, not a dish: a title opening with one
+# (19 of 15.641 do) must not become a name key, or every "resep" question matches it.
 _MEMORY_STOPWORDS = frozenset(
     {"resep", "masak", "masakan", "cara", "bahan", "dan", "yang", "untuk"}
 )
@@ -59,8 +58,7 @@ SUGGESTIONS: tuple[str, ...] = (
 )
 EMPTY_SUGGESTIONS: tuple[str, ...] = (
     # Design `persona-profesional-tanya-resep.md:139`: zero results keep the
-    # query-advice chips, led by the no-result example. The pick chip belongs to
-    # the empty-conversation state and must not come back here.
+    # query-advice chips; the pick chip belongs to the empty state and must not come back.
     "Es krim",
     "Resep rendang daging sapi",
     "Masak apa yang cepat",
@@ -104,30 +102,23 @@ class ChatState:
     messages: list[Message] = field(default_factory=list)
     last_recipe_id: str | None = None
     last_recipe_title: str | None = None
-    # Spec `session-memory-chat-ui.md`: `{recipe_id, title}`, newest first, at
-    # most five. Only a session's own answers feed it; `new_state()`/`reset()`
-    # start empty, so a reload forgets.
+    # Spec `session-memory-chat-ui.md`: `{recipe_id, title}`, newest first, at most five;
+    # only a session's own answers feed it; `new_state()`/`reset()` start empty (a reload forgets).
     recent_recipes: list[dict[str, str]] = field(default_factory=list)
     status: str = STATUS_IDLE
     request: Request | None = None
-    # The message the app is writing into the live bubble, and the turn it
-    # belongs to. `stream_index` is None unless status is `streaming`; the text
-    # in that message has already passed the output gate. `turn_id` lets the
-    # browser lock the autoscroll decision once per turn instead of per segment.
+    # The live bubble being written: `stream_index` is None unless status is
+    # `streaming`; `turn_id` locks browser autoscroll once per turn, not per segment.
     stream_index: int | None = None
     turn_id: int = 0
-    # A18: classification of the turn on screen, kept after the answer lands so a
-    # discovery turn hides the context bar in the idle/empty/guardrail/error
-    # states too, not only while loading. A clarification turn (the pick chip)
-    # shares the flag: it also asks for criteria instead of naming a dish.
+    # A18: the turn's discovery verdict, kept after the answer lands so the context
+    # bar stays hidden in idle/empty/guardrail/error states too, not only while loading.
     turn_discovery: bool = False
-    # Design `persona-profesional-tanya-resep.md:134,149`: a clarification turn
-    # hides the bar but does not delete `last_recipe`, so the next follow-up
-    # still rides on the dish named before the pick chip.
+    # Design `persona-profesional-tanya-resep.md:134,149`: clarify shares the discovery
+    # flag but keeps `last_recipe`, so the follow-up rides on the dish before the chip.
     turn_clarify: bool = False
-    # Spec `session-memory-chat-ui.md` rule 3: only Hapus clears the recipe and
-    # the right to read the memory back; a discovery turn clears the pointer but
-    # keeps the memory usable. This flag is that difference.
+    # Spec `session-memory-chat-ui.md` rule 3: only Hapus revokes the memory read;
+    # a discovery turn clears the pointer but keeps the memory. This flag differs.
     context_cancelled_by_user: bool = False
 
     @property
@@ -200,10 +191,8 @@ def begin(
     # passed the gate and stays in the thread, so finishing is lossless.
     if state.status == STATUS_STREAMING:
         finish_stream(state)
-    # A19 (reviewer finding 4): a stale error notice keeps a "Coba lagi" button
-    # that would re-arm the *newest* request, not the one it sits under. Drop
-    # every old notice before the new user bubble lands; only the latest error
-    # can ever be on screen, so its retry is unambiguous.
+    # A19: a stale error notice would re-arm the newest request, not the one it sits
+    # under; dropping old notices before the user bubble lands keeps retry unambiguous.
     state.messages = [message for message in state.messages if message.kind != KIND_ERROR]
     query_text = _resolve_numbered_choice(state.messages, text) if text else ""
     display_text = text or "Foto bahan masakan"
@@ -214,13 +203,8 @@ def begin(
             image_data_url=_image_data_url(image),
         )
     )
-    # A12/A18: one helper each decides follow-up and discovery; the UI never
-    # guesses from titles or causal words. A discovery turn never carries the
-    # recipe on the table, because it asks for ideas instead of that dish.
-    # A pick request without criteria ("Bantu saya pilih resep") is answered
-    # deterministically before retrieval, so it must not ride on the old recipe
-    # either: the bar stays off while its four bullets load. Its recipe is kept,
-    # though (design:134,149): a clarification is one hidden turn, not a delete.
+    # A12/A18: one helper each decides follow-up and discovery, the UI never guesses
+    # from titles or causal words; clarify hides the bar for the turn but keeps the dish.
     if image is not None:
         discovery = True
         clarify = False
@@ -361,23 +345,12 @@ def fail(state: ChatState) -> None:
 
 def context_bar_visible(state: ChatState) -> bool:
     """Whether the "Sedang dibahas" bar belongs on screen right now.
-
-    A12: the bar may only speak for the recipe the current turn actually uses.
-    While a brand-new request is in flight (`request.last_recipe_id is None`) the
-    old recipe is still in state, but nothing about this turn depends on it, so
-    showing it would claim a continuation the retrieval never took. Follow-ups,
-    guardrail refusals, empty results and errors keep the old recipe, so the bar
-    comes back as soon as the turn is no longer loading.
-
-    A18: a discovery turn never uses the old recipe at all, so the bar stays off
-    screen in every one of its states — loading, full, idle again, empty,
-    guardrail and error. `turn_discovery` is the same `is_discovery` verdict the
-    turn was queued with, so a retry cannot change it. A clarification turn
-    shares the flag, so the pick chip behaves the same way.
-
-    Design:134,149: the clarification share is display only. The pointer is not
-    cleared for that turn, so the recipe is still stored when the bar comes back
-    on the follow-up that answers the four bullets.
+    A12: the bar speaks only for the recipe this turn actually uses; a new request
+    without `last_recipe_id` hides it while loading, and follow-up, refusal, empty
+    and error turns bring it back. A18: a discovery turn never uses the old recipe,
+    so the queued `turn_discovery` verdict (a retry cannot change it) hides the bar
+    in every state; the clarify share is display only (design:134,149); A12/A18
+    rules live in `docs/specs/session-memory-chat-ui.md`.
     """
     if state.turn_discovery:
         return False
@@ -459,12 +432,8 @@ def reset(state: ChatState) -> None:
 
 
 def _apply(state: ChatState, request: Request, answer: Answer) -> None:
-    # The card follows the answer, not the request: `answer()` may ignore the id
-    # the UI sent and retrieve a different dish, so `Masih merujuk` is honest only
-    # when the answer kept the id that was sent. `resep ayam geprek` after "Ayam
-    # Kecap Pedas" must render as a recipe card with its own title and source.
-    # Spec:40: an explicit recipe request keeps its heading even when the answer
-    # repeats the remembered id, because the user asked for that recipe again.
+    # The card follows the answer, not the request: followup is honest only when the
+    # answer kept the id sent; an explicit `resep X` request keeps its own heading.
     followup = (
         bool(answer.recipe_id)
         and answer.recipe_id == request.last_recipe_id
@@ -481,10 +450,8 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
         state.messages.append(
             Message(ROLE_CHEF, kind=KIND_GUARDRAIL, text=chef.STANDARD_REPLY)
         )
-        # A18: a discovery turn ends the context even when the gate refuses it.
-        # Without this the bar hides but the pointer survives, and the next
-        # "bahannya apa?" sends the old id and brings the dish back. A
-        # clarification is the exception: its recipe must survive the turn.
+        # A18: a discovery turn ends the context even when the gate refuses it, or the
+        # next "bahannya apa?" sends the old id back; a clarification survives the turn.
         if state.turn_discovery and not state.turn_clarify:
             _forget_pointer(state)
     elif answer.route == ROUTE_EMPTY:
@@ -507,12 +474,8 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
         return
     else:
         if answer.discovery:
-            # A18: a discovery answer is prose about ideas, not one dish, so no
-            # title goes into the message and no source becomes the recipe on the
-            # table. An old recipe is forgotten rather than replaced.
-            # Design:134,149: a clarification turn is the exception — its bar is
-            # hidden for that turn, but `last_recipe` survives, so the follow-up
-            # that answers its four bullets still rides on the dish.
+            # A18: discovery prose names no dish, so no title is stored and the old
+            # recipe is forgotten, not replaced; a clarification keeps `last_recipe`.
             state.messages.append(
                 Message(
                     ROLE_CHEF,
@@ -533,9 +496,8 @@ def _apply(state: ChatState, request: Request, answer: Answer) -> None:
                 )
             )
             _store_answer(state, request, answer, title)
-        # The output gate approved this text. Hold it in the message and let the
-        # app write that stored text into the live bubble; `Answer.answer` has
-        # already been through the guardrail, so no draft can reach the DOM.
+        # The output gate approved this text; the app writes the stored message
+        # into the live bubble, so no draft can reach the DOM.
         state.status = STATUS_STREAMING
         state.stream_index = len(state.messages) - 1
         state.request = None
@@ -567,10 +529,8 @@ def _store_answer(
         title = state.last_recipe_title
     if title is None:
         title = _existing_title(state, answer.recipe_id)
-    # Reviewer round 6: a REVIEW/BLOCK answer for a dish neither the pointer nor
-    # the memory can name has no title. Writing it would move the bar to an
-    # unnamed dish and spend one of the five memory slots on it; five refusals
-    # would evict a real recipe. The refusal message is already stored.
+    # A REVIEW/BLOCK answer no one can name has no title; writing it would move the
+    # bar to an unnamed dish and five refusals could evict a real recipe from memory.
     if title is None:
         return
     state.last_recipe_id = answer.recipe_id

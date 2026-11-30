@@ -2,8 +2,8 @@
 
 Operational wrapper over `rag.config.embedding_config` and `rag.embed`: adds
 `--dry-run` for the shadow-column migration (spec `embedding-qwen3-kenari`,
-ADR 0005) while reusing the runtime's SQL predicates, vector guards, and
-`vector_literal`.
+ADR 0005) while reusing the runtime's pending/write loop, SQL predicates, and
+vector guards instead of keeping a second copy of the batch loop.
 
 Run: `python scripts/backfill_qwen_embedding.py --limit 64` with `PG_DSN`,
 `KENARI_BASE_URL`, and `KENARI_API_KEY` in the environment or `.env`; the DSN
@@ -26,14 +26,13 @@ from rag.config import ConfigError, KenariEmbeddingConfig, embedding_config, loa
 from rag.db import DatabaseError, connect  # noqa: E402
 from rag.embed import (  # noqa: E402
     BATCH_SIZE,
-    COUNT_SQL,
     EMBEDDING_DIM,
     MODEL_NAME as DEFAULT_MODEL,
     PENDING_SQL,
     UPDATE_SQL,
-    count_pending,
+    check_batch_size,
     embed_texts,
-    vector_literal,
+    write_pending,
 )
 from rag.transport import KenariError, post_json  # noqa: E402
 
@@ -87,42 +86,27 @@ def backfill(
     log: Logger = print,
 ) -> int:
     """Write pending `embedding_qwen` values; return rows written."""
-    if not 1 <= batch_size <= BATCH_SIZE:
-        raise ValueError(f"batch_size must be between 1 and {BATCH_SIZE}, got {batch_size}")
-
-    pending = count_pending(conn)
-    log(f"backfill: {pending} chunk menunggu embedding_qwen")
-    if dry_run or pending == 0:
-        return 0
-
-    written = 0
-    while limit is None or written < limit:
-        want = batch_size if limit is None else min(batch_size, limit - written)
-        with conn.cursor() as cursor:
-            cursor.execute(PENDING_SQL, (want,))
-            rows = cursor.fetchall()
-        if not rows:
-            break
-
-        vectors = embed_batch(
-            [content for _row_id, content in rows],
-            base_url=base_url,
-            api_key=api_key,
-            model=model,
-            post=post,
+    # The batch guard stays a caller error (ValueError), as it always was;
+    # everything the loop raises becomes BackfillError, which `main()` catches.
+    check_batch_size(batch_size)
+    try:
+        return write_pending(
+            conn,
+            lambda texts: embed_batch(
+                texts,
+                base_url=base_url,
+                api_key=api_key,
+                model=model,
+                post=post,
+            ),
+            batch_size=batch_size,
+            limit=limit,
+            dry_run=dry_run,
+            log=log,
+            label="backfill",
         )
-        params = [
-            (vector_literal(vector), row_id)
-            for (row_id, _content), vector in zip(rows, vectors)
-        ]
-        with conn.cursor() as cursor:
-            cursor.executemany(UPDATE_SQL, params)
-        conn.commit()
-
-        written += len(rows)
-        remaining = max(0, pending - written)
-        log(f"backfill: {written} chunk ditulis, {remaining} tersisa")
-    return written
+    except ValueError as exc:
+        raise BackfillError(str(exc)) from exc
 
 
 def main(argv: list[str] | None = None, *, env: dict[str, str] | None = None) -> int:

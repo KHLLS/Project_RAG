@@ -243,27 +243,39 @@ def ensure_embedded(conn: Any) -> None:
             _verified_conns.add(key)
 
 
-def embed_pending(
-    conn: Any,
-    model: Any,
-    *,
-    batch_size: int = BATCH_SIZE,
-    limit: int | None = None,
-    log: Logger = print,
-) -> int:
-    """Write embeddings batch by batch until no pending row remains.
-
-    Returns the number of rows written. Each batch commits, so an interruption
-    keeps finished work and the next run continues from the pending predicate.
-    """
+def check_batch_size(batch_size: int) -> None:
+    """Refuse a batch the API cannot accept. One message for both callers."""
     if not 1 <= batch_size <= BATCH_SIZE:
         raise ValueError(
             f"batch_size harus antara 1 dan {BATCH_SIZE}, bukan {batch_size!r}"
         )
 
-    written = 0
+
+def write_pending(
+    conn: Any,
+    embed_fn: Callable[[list[str]], list[list[float]]],
+    *,
+    batch_size: int = BATCH_SIZE,
+    limit: int | None = None,
+    dry_run: bool = False,
+    log: Logger = print,
+    label: str = "embed",
+) -> int:
+    """Write vectors batch by batch until no pending row remains.
+
+    One loop serves `embed_pending` and the operator backfill; each caller
+    brings its own `embed_fn`. `dry_run` counts and logs without calling
+    `embed_fn` or writing. Every batch commits, so an interruption keeps
+    finished work and the next run continues from the pending predicate.
+    """
+    check_batch_size(batch_size)
+
     pending = count_pending(conn)
-    log(f"embed: {pending} chunk menunggu embedding Qwen")
+    log(f"{label}: {pending} chunk menunggu embedding Qwen")
+    if dry_run or pending == 0:
+        return 0
+
+    written = 0
     while pending and (limit is None or written < limit):
         want = batch_size if limit is None else min(batch_size, limit - written)
         with conn.cursor() as cursor:
@@ -272,18 +284,46 @@ def embed_pending(
         if not rows:
             break
 
-        vectors = embed_texts(model, [row[1] for row in rows], batch_size=batch_size)
+        vectors = embed_fn([content for _row_id, content in rows])
         with conn.cursor() as cursor:
             cursor.executemany(
                 UPDATE_SQL,
-                [(vector_literal(vector), row[0]) for row, vector in zip(rows, vectors)],
+                [
+                    (vector_literal(vector), row_id)
+                    for (row_id, _content), vector in zip(rows, vectors)
+                ],
             )
         conn.commit()
 
         written += len(rows)
-        pending -= len(rows)
-        log(f"embed: {written} chunk ditulis, {pending} tersisa")
+        pending = max(0, pending - len(rows))
+        log(f"{label}: {written} chunk ditulis, {pending} tersisa")
     return written
+
+
+def embed_pending(
+    conn: Any,
+    model: Any,
+    *,
+    batch_size: int = BATCH_SIZE,
+    limit: int | None = None,
+    log: Logger = print,
+    dry_run: bool = False,
+    post: Callable[..., dict[str, Any]] | None = None,
+) -> int:
+    """Write embeddings batch by batch until no pending row remains.
+
+    Returns the number of rows written. `post=None` keeps the runtime transport,
+    `rag.transport.post_json`; `dry_run` only counts and logs.
+    """
+    return write_pending(
+        conn,
+        lambda texts: embed_texts(model, texts, batch_size=batch_size, post=post),
+        batch_size=batch_size,
+        limit=limit,
+        dry_run=dry_run,
+        log=log,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -3,6 +3,7 @@
 Wraps `rag.retrieve` as a `BaseRetriever` and `rag.client` as a `BaseChatModel`,
 composed with `ChatPromptTemplate` and `StrOutputParser` into an LCEL chain.
 System One (`jev-1.14`) remains outside the chain as pre-/post-gates.
+Seam for injected `retrieve_fn`/`chat_fn`; production bypasses it via `rag.agent.run_agent`.
 """
 
 from __future__ import annotations

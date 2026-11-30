@@ -84,6 +84,11 @@ def load_env(
     return merged
 
 
+def _endpoint(base_url: str, path: str) -> str:
+    """Join a base URL and a path without doubling or dropping the slash."""
+    return f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+
+
 @dataclass(frozen=True)
 class OpenCodeConfig:
     """One OpenCode Go endpoint: base URL, key, model, and session header.
@@ -98,7 +103,7 @@ class OpenCodeConfig:
     session: str = DEFAULT_OPENCODE_SESSION
 
     def endpoint(self, path: str) -> str:
-        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+        return _endpoint(self.base_url, path)
 
 
 def _opencode_config(
@@ -161,7 +166,7 @@ class KenariEmbeddingConfig:
     model: str = DEFAULT_KENARI_EMBEDDING_MODEL
 
     def endpoint(self, path: str) -> str:
-        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+        return _endpoint(self.base_url, path)
 
 
 def embedding_config(
