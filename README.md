@@ -91,14 +91,3 @@ Atau jalankan aplikasi + database sekaligus di Docker:
 ```bash
 docker compose --profile app up -d
 ```
-
-## Gerbang
-
-1. `pm` mengisi scope → `scoped` (sudah).
-2. `uiux` menghasilkan design doc + mockup HTML → `designed` (sudah).
-3. Lane OpenCode mengerjakan kode; lead membaca diff dan menjalankan verifikasi.
-4. `reviewer` memberi `Verdict: ship`; manusia yang merge. Lead tidak merge dan tidak push.
-
-UI tidak boleh didelegasikan ke `frontend` sebelum `docs/design/rag-chef-resep-indonesia.md` dan mockup HTML ada — keduanya sudah ada.
-
-Prasyarat lingkungan sudah terisi: `PG_DSN` ada di `.env`/environment sesi kerja, `OPENCODE_API_KEY` ada di `.env` (OpenCode Go untuk koki & guardrail, ADR 0003/0004), dan `KENARI_API_KEY`/`KENARI_BASE_URL` di `.env` (khusus embedding `qwen3-embedding-0.6b`, ADR 0005). Container pgvector sudah dibuat lead atas permintaan pemilik; rinciannya ada di bagian Database lokal pgvector. OpenRouter dan TypeSafe sudah dibatalkan; lihat ADR 0003, ADR 0004, dan ADR 0005.
