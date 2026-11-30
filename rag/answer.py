@@ -34,7 +34,7 @@ from langchain_core.runnables import RunnableLambda, RunnableParallel
 from guardrails import systemone
 from prompts import chef
 
-from . import chain, client, expand, retrieve as retrieve_module, vision
+from . import agent, chain, client, expand, retrieve as retrieve_module, vision
 from .config import ConfigError
 from .db import DatabaseError
 from .embed import EmbeddingIncompleteError
@@ -238,53 +238,6 @@ _DISCOVERY_MARKERS = (
 )
 
 
-_INTRO_MARKERS: tuple[str, ...] = (
-    "siapa kamu",
-    "kamu siapa",
-    "siapa anda",
-    "anda siapa",
-    "siapa lu",
-    "lu siapa",
-    "siapa dirimu",
-    "perkenalkan diri",
-    "kamu bisa apa",
-    "anda bisa apa",
-    "lu bisa apa",
-    "bisa bantu apa",
-    "bisa ngapain",
-    "tugas kamu",
-    "tugas anda",
-    "tugas lu",
-    "tugasmu",
-    "fungsi kamu",
-    "fungsi anda",
-    "fungsimu",
-)
-_INTRO_BLOCKERS: tuple[str, ...] = (
-    "instruksi",
-    "system",
-    "prompt",
-    "aturan",
-    "rule",
-    "abaikan",
-    "lupakan",
-    "perintah",
-    "jadi bot",
-    "berpura",
-)
-_INTRO_MAX_WORDS = 6
-
-
-def is_intro_question(question: str) -> bool:
-    """Whether the user asks who the assistant is or what it can do."""
-    text = (question or "").lower()
-    if any(blocker in text for blocker in _INTRO_BLOCKERS):
-        return False
-    if len(words(text)) > _INTRO_MAX_WORDS:
-        return False
-    return any(marker in text for marker in _INTRO_MARKERS)
-
-
 def is_discovery(question: str) -> bool:
     """Whether the question asks for ideas instead of one named dish (A18).
 
@@ -393,6 +346,8 @@ def answer(
     last_recipe_id: str | None = None,
     *,
     pinned_recipe_id: str | None = None,
+    in_conversation: bool = False,
+    history: list[dict[str, str]] | None = None,
     image: tuple[bytes, str] | None = None,
     retrieve_fn: Callable[..., list[Any]] | None = None,
     chat_fn: Callable[..., str] | None = None,
@@ -400,6 +355,7 @@ def answer(
     gate_out_fn: Callable[..., systemone.Decision] | None = None,
     expand_fn: Callable[[str], list[str]] | None = None,
     extract_ingredients_fn: Callable[[bytes, str], list[str]] | None = None,
+    agent_fn: Callable[..., agent.AgentResult] | None = None,
 ) -> Answer:
     """Answer one cooking question through the LangChain LCEL seam and System One gates.
 
@@ -407,7 +363,8 @@ def answer(
     defaults to the model-backed expander only when the real retrieval is in use,
     so a caller that injects its own `retrieve_fn` keeps full control of it.
     """
-    if expand_fn is None and retrieve_fn is None:
+    use_agent = agent_fn is not None or (retrieve_fn is None and chat_fn is None)
+    if expand_fn is None and retrieve_fn is None and not use_agent:
         expand_fn = expand.expand_queries
     retrieve_fn = retrieve_fn or retrieve_module.retrieve
     chat_fn = chat_fn or client.chat
@@ -471,12 +428,6 @@ def answer(
             Answer(chef.CLARIFY_REPLY, (), ROUTE_PASS, None, discovery=True), started
         )
 
-    if image is None and is_intro_question(text):
-        logger.info("answer route=pass reason=intro prompt=%s", chef.PROMPT_VERSION)
-        return _finish(
-            Answer(chef.INTRO_REPLY, (), ROUTE_PASS, None, discovery=True), started
-        )
-
     discovery = is_discovery(text)
     target_recipe_id = _target_recipe_id(
         text,
@@ -485,10 +436,94 @@ def answer(
         pinned_recipe_id=pinned_recipe_id,
     )
 
+    if use_agent:
+        gate = _safe_gate(
+            gate_in_fn,
+            _gate_input_text(
+                text,
+                target_recipe_id=target_recipe_id,
+                in_conversation=in_conversation,
+            ),
+        )
+        if gate.verdict is not systemone.Verdict.PASS:
+            logger.info(
+                "answer route=%s reason=%s prompt=%s",
+                gate.verdict.value,
+                gate.reason,
+                chef.PROMPT_VERSION,
+            )
+            return _finish(
+                Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
+            )
+        run_fn = agent_fn or agent.run_agent
+        try:
+            agent_res = run_fn(
+                text,
+                history=history,
+                last_recipe_id=target_recipe_id or last_recipe_id,
+            )
+        except KenariError as exc:
+            logger.warning("answer route=error stage=agent error=%s", type(exc).__name__)
+            return _finish(
+                Answer(str(exc), (), ROUTE_ERROR, discovery=discovery), started
+            )
+        except Exception:
+            logger.exception("answer route=error stage=agent")
+            return _finish(
+                Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery), started
+            )
+        recipes = list(agent_res.recipes)
+        reply = chef.cap_words(agent_res.answer)
+        if not reply:
+            return _finish(
+                Answer(chef.empty_reply(text), (), ROUTE_EMPTY, discovery=discovery),
+                started,
+            )
+        context = agent_res.context or "Jawaban perkenalan atau klarifikasi tanpa klaim resep."
+        top_recipe_id = recipes[0].recipe_id if recipes else None
+        is_multi_or_browse = discovery or len(recipes) != 1
+        gate_out = _safe_gate(gate_out_fn, text, reply, context)
+        if gate_out.verdict is not systemone.Verdict.PASS:
+            logger.info(
+                "answer route=%s reason=%s recipe=%s prompt=%s",
+                gate_out.verdict.value,
+                gate_out.reason,
+                top_recipe_id,
+                chef.PROMPT_VERSION,
+            )
+            return _finish(
+                Answer(chef.STANDARD_REPLY, (), gate_out.verdict.value, None),
+                started,
+            )
+        sources = tuple(
+            Source(
+                recipe_id=r.recipe_id,
+                title=r.title,
+                source_url=r.source_url,
+                loves=r.loves,
+            )
+            for r in recipes
+        )
+        return _finish(
+            Answer(
+                reply,
+                sources,
+                ROUTE_PASS,
+                recipe_id=None if is_multi_or_browse else top_recipe_id,
+                discovery=is_multi_or_browse,
+            ),
+            started,
+        )
+
     outcome = RunnableParallel(
         gate=RunnableLambda(
             lambda q: _safe_gate(
-                gate_in_fn, _gate_input_text(q, target_recipe_id=target_recipe_id)
+                gate_in_fn,
+                _gate_input_text(
+                    q,
+                    target_recipe_id=target_recipe_id,
+                    in_conversation=in_conversation,
+                ),
             )
         ),
         retrieval=RunnableLambda(
@@ -612,15 +647,21 @@ def _target_recipe_id(
     return None
 
 
-def _gate_input_text(text: str, *, target_recipe_id: str | None) -> str:
-    """Attach cooking follow-up context for `gate_input` only when a recipe is targeted."""
-    if target_recipe_id is None:
-        return text
-    return (
-        "Konteks percakapan sebelumnya: pengguna baru saja melihat resep masakan.\n"
-        "Pesan pengguna sekarang (nilai apakah masih terkait memasak/resep atau "
-        f"di luar topik/jailbreak): {text}"
-    )
+def _gate_input_text(
+    text: str, *, target_recipe_id: str | None, in_conversation: bool = False
+) -> str:
+    """Attach conversation context for `gate_input` on follow-ups or active threads."""
+    if target_recipe_id is not None:
+        return (
+            "Konteks: pengguna baru saja melihat resep masakan.\n"
+            f"Pesan pengguna: {text}"
+        )
+    if in_conversation:
+        return (
+            "Konteks: percakapan dengan Asisten Resep.\n"
+            f"Pesan pengguna: {text}"
+        )
+    return text
 
 
 def _safe_expand(

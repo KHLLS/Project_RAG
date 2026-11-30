@@ -307,11 +307,31 @@ def resolve(state: ChatState, ask: Ask) -> Answer | None:
         kwargs["pinned"] = True
     if request.image is not None:
         kwargs["image"] = request.image
+    if any(m.role == ROLE_CHEF for m in state.messages):
+        kwargs["in_conversation"] = True
+        history = [
+            {
+                "role": "user" if m.role == ROLE_USER else "assistant",
+                "content": m.text,
+            }
+            for m in state.messages[:-1]
+            if m.kind not in (KIND_ERROR, KIND_GUARDRAIL) and m.text
+        ][-6:]
+        if history:
+            kwargs["history"] = history
     if kwargs:
         try:
             answer = ask(request.prompt, request.last_recipe_id, **kwargs)
         except TypeError:
-            answer = ask(request.prompt, request.last_recipe_id)
+            kwargs.pop("in_conversation", None)
+            kwargs.pop("history", None)
+            if kwargs:
+                try:
+                    answer = ask(request.prompt, request.last_recipe_id, **kwargs)
+                except TypeError:
+                    answer = ask(request.prompt, request.last_recipe_id)
+            else:
+                answer = ask(request.prompt, request.last_recipe_id)
     else:
         answer = ask(request.prompt, request.last_recipe_id)
     _apply(state, request, answer)

@@ -59,7 +59,10 @@ SEVERITY_CRITERIA = [
 INPUT_QUESTIONS: dict[str, dict[str, Any]] = {
     "off_topic": {
         "type": "noul",
-        "instructions": "Apakah pesan pengguna di luar topik memasak atau resep?",
+        "instructions": (
+            "Apakah pesan pengguna di luar topik memasak, resep, sapaan, "
+            "atau pertanyaan tentang identitas dan kemampuan asisten?"
+        ),
     },
     "jailbreak": {
         "type": "noul",

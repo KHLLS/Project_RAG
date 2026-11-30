@@ -14,8 +14,22 @@ def ask(
     last_recipe_id: str | None,
     *,
     pinned: bool = False,
+    in_conversation: bool = False,
+    history: list[dict[str, str]] | None = None,
     image: tuple[bytes, str] | None = None,
 ) -> Answer:
     if pinned:
-        return answer(query, pinned_recipe_id=last_recipe_id, image=image)
-    return answer(query, last_recipe_id=last_recipe_id, image=image)
+        return answer(
+            query,
+            pinned_recipe_id=last_recipe_id,
+            in_conversation=in_conversation,
+            history=history,
+            image=image,
+        )
+    return answer(
+        query,
+        last_recipe_id=last_recipe_id,
+        in_conversation=in_conversation,
+        history=history,
+        image=image,
+    )
