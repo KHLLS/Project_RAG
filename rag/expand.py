@@ -1,13 +1,4 @@
-"""Query expansion for recommendation questions.
-
-RAG is a knowledge base, not the answer itself. When a user asks for dishes
-"like rendang but with broth", the literal sentence embeds close to rendang
-itself and the embedding cannot read "bukan". One short model call names a few
-candidate dishes, and each name is then searched in the collection.
-
-Best effort by design: any failure returns no extra queries, so retrieval falls
-back to the user's own words and the turn never fails because of this step.
-"""
+"""Best-effort query expansion and shared list-parsing helpers."""
 
 from __future__ import annotations
 

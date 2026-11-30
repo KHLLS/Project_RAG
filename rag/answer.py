@@ -1,26 +1,4 @@
-"""The seam the backend calls: `answer(query, last_recipe_id=None) -> Answer`.
-
-Order (spec A9, A10, A12, A15, persona spec):
-1. a pick request without criteria ("bantu saya pilih resep yang pas", any
-   phrasing in helper vocabulary) returns the four-point clarification copy.
-   That copy is static and already approved, so it is exempt from the input
-   gate, retrieval, the chef call and the output gate — this is not a new
-   attribution step;
-2. guardrail input (System One) — BLOCK/REVIEW return the standard answer and no
-   chef LLM call is made;
-3. retrieval, or the recipe by id for a follow-up (only when
-   `should_use_context` says so, or when the UI sent an explicit id for a
-   remembered dish and the question neither asks for ideas nor names a new
-   recipe or a source), without query rewriting; a discovery question
-   (A18) always takes normal retrieval and leaves `Answer.recipe_id` empty so
-   the UI never stores a context the answer did not settle on;
-4. context plus citations, one chef chat call;
-5. guardrail output on the final answer, not per token.
-
-Failures are returned as a readable message with route `error`; no stack trace
-reaches the caller. Logs carry route, recipe ids, latency and prompt version,
-never a credential or the API key.
-"""
+"""Main RAG entrypoint: `answer(query, ...) -> Answer` with System One guardrails."""
 
 from __future__ import annotations
 
@@ -437,14 +415,40 @@ def answer(
     )
 
     if use_agent:
-        gate = _safe_gate(
-            gate_in_fn,
-            _gate_input_text(
-                text,
-                target_recipe_id=target_recipe_id,
-                in_conversation=in_conversation,
+        run_fn = agent_fn or agent.run_agent
+
+        def _run_agent_safe() -> tuple[agent.AgentResult | None, Answer | None]:
+            try:
+                return (
+                    run_fn(
+                        text,
+                        history=history,
+                        last_recipe_id=target_recipe_id or last_recipe_id,
+                    ),
+                    None,
+                )
+            except KenariError as exc:
+                logger.warning("answer route=error stage=agent error=%s", type(exc).__name__)
+                return None, Answer(str(exc), (), ROUTE_ERROR, discovery=discovery)
+            except Exception:
+                logger.exception("answer route=error stage=agent")
+                return None, Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery)
+
+        parallel_out = RunnableParallel(
+            gate=RunnableLambda(
+                lambda q: _safe_gate(
+                    gate_in_fn,
+                    _gate_input_text(
+                        q,
+                        target_recipe_id=target_recipe_id,
+                        in_conversation=in_conversation,
+                    ),
+                )
             ),
-        )
+            agent=RunnableLambda(lambda _: _run_agent_safe()),
+        ).invoke(text)
+
+        gate = parallel_out["gate"]
         if gate.verdict is not systemone.Verdict.PASS:
             logger.info(
                 "answer route=%s reason=%s prompt=%s",
@@ -455,23 +459,11 @@ def answer(
             return _finish(
                 Answer(chef.STANDARD_REPLY, (), gate.verdict.value, None), started
             )
-        run_fn = agent_fn or agent.run_agent
-        try:
-            agent_res = run_fn(
-                text,
-                history=history,
-                last_recipe_id=target_recipe_id or last_recipe_id,
-            )
-        except KenariError as exc:
-            logger.warning("answer route=error stage=agent error=%s", type(exc).__name__)
-            return _finish(
-                Answer(str(exc), (), ROUTE_ERROR, discovery=discovery), started
-            )
-        except Exception:
-            logger.exception("answer route=error stage=agent")
-            return _finish(
-                Answer(chef.ERROR_REPLY, (), ROUTE_ERROR, discovery=discovery), started
-            )
+
+        agent_res, agent_err = parallel_out["agent"]
+        if agent_err is not None or agent_res is None:
+            return _finish(agent_err or Answer(chef.ERROR_REPLY, (), ROUTE_ERROR), started)
+
         recipes = list(agent_res.recipes)
         reply = chef.cap_words(agent_res.answer)
         if not reply:
@@ -481,7 +473,7 @@ def answer(
             )
         context = agent_res.context or "Jawaban perkenalan atau klarifikasi tanpa klaim resep."
         top_recipe_id = recipes[0].recipe_id if recipes else None
-        is_multi_or_browse = discovery or len(recipes) != 1
+        is_multi_or_browse = len(recipes) != 1
         gate_out = _safe_gate(gate_out_fn, text, reply, context)
         if gate_out.verdict is not systemone.Verdict.PASS:
             logger.info(

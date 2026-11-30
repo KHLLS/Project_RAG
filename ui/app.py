@@ -15,8 +15,8 @@ import time
 
 import streamlit as st
 
-from rag import vision
-from ui import components, service, styles
+from rag import answer as rag_answer, vision
+from ui import components, styles
 from ui import state as chat
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ def main() -> None:
     # existing components and take the ordinary rerun.
     if state.status == chat.STATUS_PROGRESS:
         try:
-            chat.resolve(state, service.ask)
+            chat.resolve(state, _ask)
         except Exception:  # the seam is meant never to raise; if it does, no traceback on screen
             logger.exception("answer() raised; showing the readable error panel")
             chat.fail(state)
@@ -99,6 +99,12 @@ def _mime_from_name(name: str) -> str:
     if lower.endswith(".webp"):
         return "image/webp"
     return "image/jpeg"
+
+
+def _ask(query: str, last_recipe_id: str | None, *, pinned: bool = False, **kwargs):
+    if pinned:
+        return rag_answer.answer(query, pinned_recipe_id=last_recipe_id, **kwargs)
+    return rag_answer.answer(query, last_recipe_id=last_recipe_id, **kwargs)
 
 
 def _state() -> chat.ChatState:

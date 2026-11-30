@@ -233,9 +233,11 @@ def run_agent(
                 }
             )
 
+    final_msg = complete(messages)
+    text = (final_msg.get("content") or "").strip() or chef.ERROR_REPLY
     context = chef.render_context(collected) if collected else "\n\n".join(extra_context)
     return AgentResult(
-        answer=chef.ERROR_REPLY,
+        answer=text,
         recipes=tuple(collected),
         context=context,
         used_tools=used_tools,

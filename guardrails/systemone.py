@@ -1,32 +1,4 @@
-"""System One guardrail over OpenCode Go `jev-1.14` (ADR 0004; spec A8-A10, A15).
-
-Contract (spec "Kontrak guardrail"; matches `POST /systemone` on OpenCode Go):
-
-* input questions: `off_topic` (noul), `jailbreak` (noul), `severity` (score)
-* output questions: five signals, `grounded`, `fabrication`, `persona_break`,
-  `off_topic_answer` (noul) and `severity` (score)
-
-Decisions are computed here, in code, from `noul` and `score`. `confidence` is
-never read: it measures how concentrated the model's distribution was, not how
-safe the action is. A `score` answer is a rubric position, so it is divided by
-the last rubric index to land in [0, 1] before it meets `SEVERITY_BLOCK`.
-
-Output gating uses two grounding signals on purpose. `grounded` asks whether the
-answer contradicts the context; a clarification answer that only asks for
-criteria makes no recipe claim, so it is sourced by definition. `fabrication`
-asks whether every recipe claim traces to the context and scores high when the
-answer carries none. Both are `noul` signals: a low value marks an answer that
-contradicts the context or adds detail the context lacks. Passing needs
-`grounded >= GROUNDED_REVIEW` *and* `fabrication >= FABRICATION_REVIEW`; neither
-threshold moved, only how the questions are asked.
-
-Routing: `PASS` continues, `BLOCK` and `REVIEW` both produce the standard answer
-(A10). When the guardrail cannot answer, the decision is `REVIEW`: the fallback
-chain stays off until OPEN-2 allows it.
-
-Thresholds are named constants so OPEN-3 can tune them without touching prompt
-text. The defaults below are conservative and were chosen, not measured.
-"""
+"""System One input/output guardrails via OpenCode Go `jev-1.14` (ADR 0004)."""
 
 from __future__ import annotations
 

@@ -1,20 +1,4 @@
-"""Conversation state for the Streamlit surface, with no Streamlit import.
-
-Streamlit re-runs the whole page on every widget interaction, so the expensive
-call (`rag.answer.answer`) must be reached exactly once per turn. The state is a
-small explicit machine:
-
-    idle --begin()--> progress --resolve(PASS)--> streaming --finish_stream()--> idle
-                          |--REVIEW / BLOCK / EMPTY--> idle
-                          |--ERROR------------------> error --retry()--> progress
-
-`resolve()` is a no-op unless status is `progress`, which makes a stray re-run
-cost nothing. `begin()` never calls the model: the app renders the progress
-bubble first, then resolves, so the waiting state is visible and not an
-illusion. A PASS answer becomes `streaming` only after the output gate approved
-it; the app then writes that stored text into the one live bubble. The text is
-never raw gateway output, so REVIEW/BLOCK cannot leak a draft.
-"""
+"""Conversation state machine for Streamlit (idle -> progress -> streaming)."""
 
 from __future__ import annotations
 
