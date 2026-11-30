@@ -77,7 +77,7 @@ import threading
 from dataclasses import dataclass, replace
 from typing import Any, Iterable
 
-from ingest.chunk import normalize_title
+from db.ingest.chunk import normalize_title
 
 from . import db, embed
 

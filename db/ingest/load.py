@@ -47,7 +47,7 @@ from typing import Any, Callable, Iterable
 
 from .chunk import iter_recipes, make_chunks, split_heldout
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
+DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "raw"
 SEED = 42
 HELDOUT_FRACTION = 0.05
 BATCH_SIZE = 500

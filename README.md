@@ -76,8 +76,8 @@ docker compose up -d
 python -m venv .venv
 pip install -r requirements.txt
 # letakkan CSV dataset di data/raw/ lalu jalankan:
-python -m ingest.load
-python -m scripts.backfill_qwen_embedding
+python -m db.ingest.load
+python -m db.ingest.backfill_qwen_embedding
 ```
 
 5. Jalankan aplikasi Streamlit secara lokal:
