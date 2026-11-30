@@ -411,3 +411,10 @@ Yang masih terbuka: `OPEN-1`, `OPEN-3`, dan angka recall final.
 - Verifikasi lead sendiri, bukan laporan lane: `pytest -q tests` → **636 passed, 10 skipped**; `compileall -q rag db ui prompts guardrails evals tests` → OK; `git diff --stat` → 6 berkas, +198/−306.
 - Temuan repo: `.git/info/exclude` menyembunyikan `tests/` (25 berkas, 9.194 baris), `docs/` (43 berkas), `evals/`, `AGENTS.md`, dan `GLOSSARY.md`. Itu berkas lokal yang tidak ikut ke clone; hanya 45 berkas kode yang dilacak. Pemilik memilih melacak semuanya, jadi exclude dikosongkan dan isinya masuk commit.
 - Dua commit lokal: satu `chore` untuk berkas yang selama ini tersembunyi, satu `refactor` untuk perubahan kode dan ADR. Tidak ada merge, tidak ada push.
+
+## 30 Nov 2026 (lanjutan) — literal dipadatkan, sweep docstring masuk main
+
+- `rag/answer.py` 726 → 618 baris dalam dua commit: tiga `frozenset` dan empat tuple ditulis beberapa elemen per baris, blok komentar dipangkas, lalu `_DISCOVERY_MARKERS` (16 frasa dalam 20 baris) menyusul. Kesebelas konstanta dibandingkan lewat `ast` terhadap HEAD dan semuanya sama; set dibandingkan `==`, tuple sampai urutannya. `pytest -q tests` 636 passed, 10 skipped.
+- Sweep 311 baris docstring dan komentar dari tujuh berkas `rag/` diterima dan di-commit terpisah. AST eksekutabel identik dengan HEAD untuk `chain`, `config`, `db`, `retrieve`, `transport`, `vision`; `embed.py` kehilangan dua `Expr` berisi string label yang tidak dieksekusi.
+- Invarian yang tidak lagi tertulis di kode: transport tidak pernah mencetak token atau header ke log, alasan `rag/embed.py` tidak memakai `vector_dims()` di gate, dan batas koneksi ingest lawan `rag/db.py` (ADR 0008). Label seam `rag/chain.py` dipulihkan jadi dua baris karena ADR 0006 merujuknya.
+- Push pertama ditolak karena `origin/main` sudah maju satu commit (`859f19f`, README). Rebase bersih, tidak ada berkas yang bertabrakan, lalu `git push` tanpa paksa. `main` sama dengan `origin/main` di `82ac997` sebelum commit pemulihan label.

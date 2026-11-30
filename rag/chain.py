@@ -1,3 +1,6 @@
+"""LCEL adapters, not the served path (ADR 0006). `answer()` only reaches this when a
+caller injects `retrieve_fn`/`chat_fn`; production runs `rag.agent.run_agent`."""
+
 from __future__ import annotations
 
 from typing import Any, Callable
