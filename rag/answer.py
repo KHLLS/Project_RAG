@@ -25,36 +25,13 @@ ROUTE_REVIEW = "review"
 ROUTE_BLOCK = "block"
 ROUTE_EMPTY = "empty"
 ROUTE_ERROR = "error"
-
-# Spec `persona-profesional-tanya-resep`: a pick request whose only words are
-# helpers ("bantu/tolong") and the act of picking, with no criterion. The
-# vocabulary is closed on purpose: any token outside it ("ayam", "rendang",
-# "makan malam") is a criterion, so that question stays a normal retrieval turn.
-# No regex and no dish list: the module only knows helper words.
+# Spec `persona-profesional-tanya-resep`: closed helper vocabulary, so a word
+# outside the list is a criterion and the turn stays a normal retrieval one.
 _CLARIFY_TRIGGERS = frozenset({"bantu", "tolong"})
 _CLARIFY_PICK = frozenset({"pilih", "pilihkan"})
-_CLARIFY_ALLOWED = frozenset(
-    {
-        "bantu",
-        "tolong",
-        "pilih",
-        "pilihkan",
-        "resep",
-        "yang",
-        "pas",
-        "paling",
-        "saya",
-        "aku",
-        "anda",
-        "dong",
-        "nih",
-        "kan",
-        "mau",
-        "coba",
-        "untuk",
-        "mohon",
-    }
-)
+_CLARIFY_ALLOWED = frozenset({
+    "bantu", "tolong", "pilih", "pilihkan", "resep", "yang", "pas", "paling",
+    "saya", "aku", "anda", "dong", "nih", "kan", "mau", "coba", "untuk", "mohon"})
 
 
 def words(question: str) -> list[str]:
@@ -86,89 +63,22 @@ def needs_clarification(question: str) -> bool:
     return all(token in _CLARIFY_ALLOWED for token in tokens)
 
 
-# A12: follow-up detection without an LLM, regex, or a dish list. Continuation
-# markers point at the recipe already on the table; a new-recipe marker wins
-# even when both appear, so "resep rendang" does not answer the old tahu dish.
-# Words are matched as whole tokens (via `words()`), while the `-nya` suffix
-# checks `token.endswith("nya")` with common non-suffix words excluded so
-# phrases like "ayam goreng renyah" or "tanpa minyak" stay new-recipe queries.
-_CONTEXT_WORDS = frozenset(
-    {
-        "berapa",
-        "takaran",
-        "bahan",
-        "langkah",
-        "lama",
-        "selanjutnya",
-        "diganti",
-        "ganti",
-        "itu",
-        "tadi",
-        "ini",
-        "nya",  # e.g. tokenized "link-nya"
-    }
-)
+# A12: continuation markers; a new-recipe marker wins when both appear.
+_CONTEXT_WORDS = frozenset({
+    "berapa", "takaran", "bahan", "langkah", "lama", "selanjutnya", "diganti",
+    "ganti", "itu", "tadi", "ini", "nya"})  # "link-nya" tokenizes to "nya"
 _NYA_NON_SUFFIX = frozenset({"tanya", "nanya", "punya", "hanya"})
-
 _NEW_RECIPE_MARKERS = (
-    "resep",
-    "bikin",
-    "cara bikin",
-    "gimana bikin",
-    "bagaimana membuat",
-)
-
-# A source/link question points at the recipe already on the table, even when
-# the sentence also says "resep" ("mau liat resep aslinya"), so these paired
-# phrases are checked before `_NEW_RECIPE_MARKERS`. An inflected form alone
-# ("sumbernya") is not enough: "sumbernya resep ayam goreng dong" names a new
-# dish, so it must stay a new-recipe request.
-_SOURCE_REF_PAIRS = (
-    "resep aslinya",
-    "resep postingannya",
-)
-
-# Inflected forms checked after the new-recipe check: a bare `-nya` marker such
-# as "linknya" points at the recipe on the table when no new recipe is named.
-_SOURCE_REF_MARKERS = (
-    "aslinya",
-    "postingannya",
-    "sumbernya",
-    "tautannya",
-    "linknya",
-)
-
-_SOURCE_REF_BARE_MARKERS = (
-    "tautan",
-    "link",
-    "sumber",
-    "source",
-    "postingan",
-)
-
-# Request words that may surround a bare source marker: "kasih link dong" still
-# asks for the source. The bare form counts only when *every* token of the
-# question is in this set, so a sentence that names another dish ("kasih link
-# ayam goreng") never reuses `last_recipe_id` through a bare `link`. Tokens come
-# from `words()`, so punctuation separates: "(link)" qualifies, "link-nya" does
-# not (its `nya` is continuation vocabulary, not a request word).
-_SOURCE_ONLY = frozenset(_SOURCE_REF_BARE_MARKERS) | frozenset(
-    {
-        "kasih",
-        "minta",
-        "beri",
-        "kirim",
-        "tampilkan",
-        "tolong",
-        "boleh",
-        "dong",
-        "ya",
-        "sih",
-        "deh",
-        "mana",
-        "yang",
-    }
-)
+    "resep", "bikin", "cara bikin", "gimana bikin", "bagaimana membuat")
+# A source/link request wins over a new recipe ("mau liat resep aslinya"); a
+# bare `-nya` form without its pair is not a source marker.
+_SOURCE_REF_PAIRS = ("resep aslinya", "resep postingannya")
+_SOURCE_REF_MARKERS = ("aslinya", "postingannya", "sumbernya", "tautannya", "linknya")
+_SOURCE_REF_BARE_MARKERS = ("tautan", "link", "sumber", "source", "postingan")
+# A bare form counts only when *every* question token is in this set.
+_SOURCE_ONLY = frozenset(_SOURCE_REF_BARE_MARKERS) | frozenset({
+    "kasih", "minta", "beri", "kirim", "tampilkan", "tolong", "boleh", "dong",
+    "ya", "sih", "deh", "mana", "yang"})
 
 
 def _mentions_source(text: str) -> bool:
