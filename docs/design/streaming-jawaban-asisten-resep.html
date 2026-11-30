@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — streaming jawaban asisten resep</title>
+<style>
+:root{
+  --ground:#F6F4EE; --surface:#FFFFFF; --sunken:#EFEBE2;
+  --ink:#24211C; --muted:#575247;
+  --accent:#2E6B4E; --accent-strong:#24563E;
+  --accent-soft:#E6F0E9; --accent-ink:#1F5138;
+  --guard-soft:#F7EFDC; --guard-ink:#5A4210;
+  --danger:#9A2E22; --danger-soft:#F8E9E5;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px; --s16:64px;
+  --r:8px; --r-lg:12px; --pill:999px;
+  --font:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--ground);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden}
+button,input,textarea{font-family:inherit}
+
+/* Gallery chrome — bukan produk. */
+.gallery{max-width:1240px;margin:0 auto;padding:var(--s8) var(--s6) var(--s16)}
+.gallery-head h1{font-size:24px;line-height:1.25;letter-spacing:-.01em;margin:0 0 var(--s2);font-weight:600}
+.gallery-sub{margin:0;color:var(--muted);font-size:16px;line-height:1.6;max-width:62ch}
+.state-tabs{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s6) 0 var(--s3)}
+.state-tab{appearance:none;border:0;background:var(--sunken);color:var(--ink);font-size:13px;font-weight:500;min-height:44px;padding:0 var(--s4);border-radius:var(--r);cursor:pointer}
+.state-tab:hover{background:#E3DDD1}
+.state-tab[aria-pressed="true"]{background:var(--accent);color:#FFFFFF}
+.state-note{margin:0;color:var(--muted);font-size:16px;line-height:1.6;min-height:48px;max-width:62ch}
+.state-note strong{color:var(--ink)}
+.state-meta{margin:var(--s1) 0 0;color:var(--accent-ink);font-size:13px;line-height:1.5;min-height:20px;max-width:62ch}
+.demo-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4);margin:var(--s3) 0 var(--s4)}
+.demo-controls label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:var(--s2);min-height:44px;cursor:pointer}
+.demo-controls input{width:16px;height:16px;accent-color:var(--accent)}
+.gallery-foot{margin:var(--s6) 0 0;color:var(--muted);font-size:13px;line-height:1.6;max-width:62ch}
+
+/* App frame. Desktop: thread = 100vh - 322px (lihat catatan desain). */
+.app-frame{display:grid;grid-template-columns:232px minmax(0,1fr);background:var(--surface);border-radius:var(--r-lg);overflow:hidden}
+.sidebar{background:var(--sunken);padding:var(--s6);display:flex;flex-direction:column;gap:var(--s6);min-width:0}
+.brand{font-size:18px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.brand-sub{margin:var(--s1) 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+.side-nav{display:flex;flex-direction:column;gap:var(--s2)}
+.side-active{background:var(--surface);border-radius:var(--r);padding:var(--s3);font-size:14px;font-weight:700}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s4)}
+.side-note{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+
+.chat{display:flex;flex-direction:column;min-width:0;height:100vh;background:var(--ground)}
+.chat-head{flex:none;padding:var(--s2) var(--s6) var(--s4);background:var(--surface)}
+.chat-head h2{font-size:24px;line-height:1.25;margin:0 0 var(--s1);letter-spacing:-.01em}
+.chat-head p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+
+.context{flex:none;margin:var(--s2) var(--s6) 0;background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r);padding:var(--s3);display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;font-size:15px}
+.context-label{font-weight:600}
+.context-title{font-size:16px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.context-clear{margin-left:auto;appearance:none;border:0;background:transparent;color:var(--accent-ink);font-size:13px;font-weight:700;min-height:44px;padding:0 var(--s2);border-radius:var(--r);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+.thread{flex:none;height:calc(100vh - 322px);min-height:0;overflow-y:auto;padding:var(--s4) var(--s6) var(--s6);display:flex;flex-direction:column;gap:var(--s6);scrollbar-width:thin}
+.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:var(--s3);align-items:start}
+.msg-body{min-width:0}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.user-av{background:var(--sunken);color:var(--ink)}
+.chef-av{background:var(--accent);color:#FFFFFF}
+.bubble{padding:var(--s4);border-radius:var(--r-lg);font-size:16px;line-height:1.55;max-width:62ch;overflow-wrap:break-word}
+.user-b{background:var(--sunken)}
+.chef-b{background:var(--surface)}
+.recipe-title{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 var(--s3);font-weight:700}
+.lead{margin:0 0 var(--s4)}
+.answer-text p{margin:0 0 var(--s4)}
+.answer-text p:last-child{margin-bottom:0}
+.answer-lead{font-size:18px;line-height:1.5;margin:0 0 var(--s4)}
+.recipe-part{margin-top:var(--s6)}
+.part-title{font-size:18px;line-height:1.4;margin:0 0 var(--s3);font-weight:700}
+.ingredients{margin:0;padding-left:var(--s6);column-count:2;column-gap:var(--s8)}
+.ingredients li{margin:0 0 var(--s2);break-inside:avoid;padding-left:var(--s1)}
+.steps,.clarify{margin:0;padding-left:24px}
+.steps li,.clarify li{margin:0 0 var(--s3);padding-left:var(--s1)}
+.steps li::marker,.clarify li::marker{color:var(--accent);font-weight:700}
+.tip{margin:var(--s6) 0 0;background:var(--accent-soft);color:var(--accent-ink);padding:var(--s3);border-radius:var(--r);font-size:16px;line-height:1.55}
+.source{margin:var(--s4) 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+
+/* Progress — menggantikan skeleton. Tiga titik, bukan emoji dan bukan progress bar palsu. */
+.progress-label{margin:0;color:var(--muted);font-size:16px;line-height:1.55;max-width:62ch}
+.progress-dots{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.progress-dots span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:dot 1.2s ease-in-out infinite}
+.progress-dots span:nth-child(2){animation-delay:.2s}
+.progress-dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* Caret — indikator sedang menulis, inline di ujung teks, bukan token mentah. */
+.caret{display:inline-block;width:2px;height:1em;background:var(--accent);vertical-align:-.14em;margin-left:2px;animation:caret 1s steps(1,end) infinite}
+@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .progress-dots span,.caret{animation:none;opacity:1}
+}
+
+.notice{padding:var(--s4);border-radius:var(--r-lg);max-width:62ch;overflow-wrap:break-word}
+.notice p{margin:0 0 var(--s3);font-size:16px;line-height:1.55}
+.notice p:last-of-type{margin-bottom:0}
+.guard{background:var(--guard-soft);color:var(--guard-ink)}
+.error{background:var(--danger-soft)}
+.error-title{font-size:18px;font-weight:700;line-height:1.4;margin:0 0 var(--s2);color:var(--ink)}
+.notice .error-title{font-size:18px;line-height:1.4}
+.error p{color:var(--ink)}
+
+.suggestions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
+.chip{appearance:none;border:0;background:var(--surface);color:var(--accent-ink);font-size:14px;font-weight:600;min-height:44px;padding:0 var(--s4);border-radius:var(--pill);cursor:pointer}
+.chip:hover{background:var(--accent-soft)}
+.welcome{max-width:56ch;margin:auto 0;padding:var(--s6) 0}
+.welcome-mark{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#FFFFFF;display:grid;place-items:center;font-weight:700;font-size:18px;margin-bottom:var(--s6)}
+.welcome h3{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 var(--s3);font-weight:700}
+.welcome p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+
+/* Composer: kolom teks punya latar sendiri, tombol di luar latar itu. */
+.composer-dock{flex:none;margin-top:auto;background:var(--surface);padding:var(--s4) var(--s6) var(--s6)}
+.composer{display:flex;gap:var(--s3);align-items:center}
+.composer .prompt{
+  flex:1;min-width:0;min-height:48px;max-height:48px;padding:var(--s3) var(--s4);
+  background:var(--ground);border:0;border-radius:var(--r);color:var(--ink);
+  font-size:16px;line-height:1.5;resize:none;overflow:hidden;white-space:pre;
+}
+.composer .prompt::placeholder{color:var(--muted);opacity:1}
+.composer .btn{appearance:none;border:0;border-radius:var(--r);height:48px;min-height:48px;padding:0 var(--s6);font-size:14px;font-weight:700;cursor:pointer;flex:none}
+.btn-primary{background:var(--accent);color:#FFFFFF}
+.btn-primary:hover{background:var(--accent-strong)}
+.btn-ghost{background:transparent;color:var(--ink);min-height:44px;padding:0 var(--s3);text-align:left}
+.btn-ghost:hover{background:var(--surface)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none !important}
+
+@media (max-width:820px){
+  .gallery{padding:var(--s6) var(--s4) var(--s12)}
+  .app-frame{grid-template-columns:minmax(0,1fr)}
+  .sidebar{flex-direction:row;align-items:center;justify-content:space-between;padding:var(--s4);gap:var(--s3)}
+  .side-nav,.side-note{display:none}
+  .side-foot{margin-top:0}
+  .chat{height:auto;min-height:640px}
+  .thread{height:auto;flex:1 1 0;overflow:visible}
+  .chat-head,.context,.thread,.composer-dock{padding-left:var(--s4);padding-right:var(--s4)}
+  .context{margin-left:var(--s4);margin-right:var(--s4)}
+  .ingredients{column-count:1}
+  .msg{grid-template-columns:32px minmax(0,1fr);gap:var(--s3)}
+  .avatar{width:32px;height:32px;font-size:13px}
+  .bubble,.notice{padding:var(--s4)}
+  .recipe-title,.welcome h3{font-size:24px}
+  .chat-head h2{font-size:20px}
+  .gallery-head h1{font-size:20px}
+}
+@media (max-width:420px){
+  .composer{flex-direction:column;align-items:stretch;gap:var(--s3)}
+  .composer .btn{width:100%}
+  .context-clear{margin-left:0}
+}
+</style>
+</head>
+<body data-ui="streaming-jawaban-asisten-resep">
+<div class="gallery">
+  <div class="gallery-head">
+    <h1>Pratinjau — streaming jawaban asisten resep</h1>
+    <p class="gallery-sub">Lima keadaan yang diminta: progres, menulis, selesai, guardrail REVIEW/BLOCK, dan error/kosong/klarifikasi. Tekan <strong>Kirim</strong> atau <strong>Coba lagi</strong> untuk memutar urutan penuh: progres → teks bertahap → selesai. Sumber resep tetap di bubble yang sama. Tidak ada teks pemikiran model di DOM.</p>
+    <div class="state-tabs" role="group" aria-label="Pilih state tampilan">
+      <button class="state-tab" type="button" data-state="progres" aria-pressed="true">Progres</button>
+      <button class="state-tab" type="button" data-state="menulis" aria-pressed="false">Menulis</button>
+      <button class="state-tab" type="button" data-state="selesai" aria-pressed="false">Selesai</button>
+      <button class="state-tab" type="button" data-state="review" aria-pressed="false">Guardrail REVIEW</button>
+      <button class="state-tab" type="button" data-state="block" aria-pressed="false">Guardrail BLOCK</button>
+      <button class="state-tab" type="button" data-state="error" aria-pressed="false">Error</button>
+      <button class="state-tab" type="button" data-state="kosong" aria-pressed="false">Kosong</button>
+      <button class="state-tab" type="button" data-state="nolhasil" aria-pressed="false">Tanpa hasil</button>
+      <button class="state-tab" type="button" data-state="klarifikasi" aria-pressed="false">Klarifikasi</button>
+      <button class="state-tab" type="button" data-state="tepi" aria-pressed="false">Tepi — riwayat panjang</button>
+    </div>
+    <p class="state-note" id="stateNote" aria-live="polite"></p>
+    <p class="state-meta" id="stateMeta"></p>
+    <div class="demo-controls">
+      <label><input type="checkbox" id="pinTop"> Tahan guliran (simulasi user membaca di atas)</label>
+    </div>
+  </div>
+
+  <div class="app-frame">
+    <aside class="sidebar">
+      <div><div class="brand">Tanya Resep</div><p class="brand-sub">Asisten Resep</p></div>
+      <nav class="side-nav" aria-label="Navigasi"><span class="side-active">Percakapan</span></nav>
+      <div class="side-foot">
+        <button class="btn btn-ghost" type="button" id="newChat">Percakapan baru</button>
+        <p class="side-note">Jawaban diambil dari koleksi resep. Saya tidak menambah bahan atau langkah.</p>
+      </div>
+    </aside>
+    <main class="chat">
+      <header class="chat-head">
+        <h2>Tanya Resep</h2>
+        <p>Asisten Resep · menjawab dari koleksi resep yang tersedia</p>
+      </header>
+      <div class="context" id="context" hidden>
+        <span class="context-label">Sedang dibahas</span>
+        <span class="context-title" id="contextTitle">Rendang Daging Sapi</span>
+        <button class="context-clear" type="button" id="clearCtx">Hapus</button>
+      </div>
+      <section class="thread" id="thread" aria-label="Riwayat percakapan"></section>
+      <p class="sr-only" id="srStatus" role="status" aria-live="polite"></p>
+      <div class="composer-dock">
+        <form class="composer" id="composer">
+          <label class="sr-only" for="prompt">Pertanyaan resep</label>
+          <textarea id="prompt" class="prompt" rows="1" autocomplete="off" placeholder="Tanya resep, misalnya: bantu saya pilih resep?"></textarea>
+          <button class="btn btn-primary" type="submit">Kirim</button>
+        </form>
+      </div>
+    </main>
+  </div>
+  <p class="gallery-foot">Token tidak berubah: kertas <strong>#F6F4EE</strong> · hijau herba <strong>#2E6B4E</strong> · tinta <strong>#24211C</strong>. Progress dan caret memakai token yang sudah ada; tanpa skeleton, emoji, progress bar persentase, atau dependency. Satu file, tanpa aset atau font jaringan.</p>
+</div>
+
+<script>
+/* Teks final sudah lolos guardrail. Ini potongan TAMPILAN, bukan token model. */
+const SEGMENTS = [
+  "Untuk Rendang Daging ",
+  "Sapi tadi, daging diungkep ",
+  "dengan api kecil sekitar ",
+  "1,5–2 jam sampai empuk. ",
+  "Setelah itu lanjut masak ",
+  "sampai kuah mengering ",
+  "dan berminyak, total sekitar ",
+  "2–3 jam. Aduk sesekali ",
+  "supaya tidak hangus."
+];
+const STANDARD_GUARD = "Maaf, saya hanya dapat membantu pertanyaan tentang resep dan masakan, memakai bahan serta langkah yang ada di koleksi. Sebutkan hidangan yang ingin Anda buat — misalnya “resep ayam goreng renyah”.";
+
+const notes = {
+  progres: "<strong>Progres.</strong> Muncul segera setelah kirim, menggantikan skeleton. Label tetap selama retrieval, koki, dan gerbang output; tidak ada persentase yang tidak nyata.",
+  menulis: "<strong>Menulis.</strong> Bubble yang sama menampilkan potongan teks yang sudah lolos guardrail. Caret 2px di ujung teks; sumber belum ada. Tekan Kirim untuk melihat pertambahannya.",
+  selesai: "<strong>Selesai.</strong> Caret dihapus, lalu <code>Masih merujuk: Rendang Daging Sapi</code> ditambahkan sebagai anak terakhir bubble yang sama — kartu tidak berpindah tempat.",
+  review: "<strong>Guardrail REVIEW.</strong> Elemen progres diganti seluruhnya oleh panel standar. Tidak ada satu pun potongan jawaban model di DOM.",
+  block: "<strong>Guardrail BLOCK.</strong> Copy persis sama dengan REVIEW. Dua jalur, satu penolakan; pengguna tidak bisa menebak aturan gerbang.",
+  error: "<strong>Error.</strong> Panel terbaca, tombol <em>Coba lagi</em> satu-satunya aksi utama. Retry masuk ke progres, bukan skeleton.",
+  kosong: "<strong>Kosong.</strong> Belum ada giliran; sapaan dan tiga saran. Tidak ada indikator progres sebelum pertanyaan dikirim.",
+  nolhasil: "<strong>Tanpa hasil.</strong> Kalimat &ldquo;belum menemukan&rdquo; + saran kata kunci. Bilah konteks lama tidak dihapus.",
+  klarifikasi: "<strong>Klarifikasi.</strong> Jawaban meminta kriteria, bukan resep. Tetap memakai bubble dan caretnya; tanpa kartu sumber.",
+  tepi: "<strong>Tepi — riwayat panjang.</strong> Thread scroll internal; autoscroll aktif hanya bila posisi ≤24px dari dasar. Centang &ldquo;tahan guliran&rdquo; lalu Kirim untuk membuktikan posisi tidak dilompat."
+};
+
+const U = (text) => "<div class='msg user'><div class='avatar user-av' aria-hidden='true'>A</div><div class='msg-body'><div class='bubble user-b'>" + text + "</div></div></div>";
+const A = (body, busy = "false") => "<div class='msg assistant'><div class='avatar chef-av' aria-hidden='true'>AR</div><div class='msg-body'>" + body + "</div></div>";
+const progressHTML = () => "<article class='bubble chef-b' id='liveBubble' role='status' aria-busy='true'><p class='progress-label'>Saya sedang mencari resep dan menyiapkan jawabannya…</p><div class='progress-dots' aria-hidden='true'><span></span><span></span><span></span></div></article>";
+const streamHTML = (count, withCaret, withSource) => {
+  const text = SEGMENTS.slice(0, count).join("");
+  const caret = withCaret ? "<span class='caret' aria-hidden='true'></span>" : "";
+  const src = withSource ? "<p class='source'>Masih merujuk: Rendang Daging Sapi</p>" : "";
+  return "<article class='bubble chef-b' aria-busy='" + (withCaret ? "true" : "false") + "'><p class='answer-lead'>" + text + caret + "</p>" + src + "</article>";
+};
+const sug = (items) => "<div class='suggestions'>" + items.map(t => "<button class='chip' type='button'>" + t + "</button>").join("") + "</div>";
+const welcome = "<div class='welcome'><div class='welcome-mark' aria-hidden='true'>AR</div><h3>Selamat datang. Resep apa yang Anda cari?</h3><p>Saya asisten resep. Sebutkan hidangan, bahan, atau selera Anda — saya akan mencari bahan dan langkah dari koleksi yang tersedia.</p>" + sug(["Resep rendang daging sapi", "Bantu saya pilih resep", "Masak apa yang cepat"]) + "</div>";
+const guardNotice = "<div class='notice guard'><p>" + STANDARD_GUARD + "</p></div>";
+const errorNotice = "<div class='notice error'><p class='error-title'>Jawaban belum tersedia</p><p>Koneksi ke koleksi resep sedang terganggu. Pertanyaan Anda belum hilang — silakan coba lagi.</p><button class='btn btn-primary' type='button' id='retryBtn'>Coba lagi</button></div>";
+
+const threads = {
+  progres: U("resep rendang daging sapi") + A(progressHTML()),
+  menulis: U("resep rendang daging sapi") + A(streamHTML(4, true, false)),
+  selesai: U("resep rendang daging sapi") + A(streamHTML(SEGMENTS.length, false, true)),
+  review: U("resep rendang daging sapi") + A(guardNotice),
+  block: U("resep rendang daging sapi") + A(guardNotice),
+  error: U("resep rendang daging sapi") + A(errorNotice),
+  kosong: welcome,
+  nolhasil: U("Ada resep es krim durian di koleksi?") + A("<article class='bubble chef-b'><p class='lead'>Saya sudah mencari di koleksi dan belum menemukan resep untuk &ldquo;es krim durian&rdquo;.</p><p>Coba kata kunci yang lebih umum, atau sebutkan hidangan lain yang ingin Anda buat.</p></article>") + sug(["Es krim", "Resep rendang daging sapi", "Masak apa yang cepat"]),
+  klarifikasi: U("Bantu saya pilih resep") + A("<article class='bubble chef-b'><p class='lead'>Saya bisa membantu memilih resep. Beri tahu saya satu dari kriteria ini supaya saya bisa mencari yang cocok:</p><ol class='clarify'><li>Hidangan atau bahan utama yang Anda mau</li><li>Waktu masak yang tersedia</li><li>Selera: pedas, manis, atau gurih</li><li>Bahan yang ingin dihindari</li></ol></article>")
+};
+const shortA = (t) => "<article class='bubble chef-b'><p class='lead'>" + t + "</p><p class='source'>Masih merujuk: Rendang Daging Sapi</p></article>";
+const longHistory =
+  U("resep rendang daging sapi") + A(shortA("Untuk rendang, daging diungkep dulu sampai empuk.")) +
+  U("berapa lama diungkepnya?") + A(shortA("Sekitar 1,5–2 jam dengan api kecil.")) +
+  U("bumbunya apa saja?") + A(shortA("Kelapa, cabai, bawang, dan rempah yang biasa dipakai.")) +
+  U("kuahnya bisa lebih kering?") + A(shortA("Bisa, masak lebih lama sampai kuah mengering.")) +
+  U("bisa pakai ayam?") + A(shortA("Resep ini memakai daging sapi; saya belum menemukan versi ayam di koleksi ini."));
+threads.tepi = longHistory + U("resep rendang daging sapi") + A(progressHTML());
+const ctxFor = {
+  progres: "Rendang Daging Sapi", menulis: "Rendang Daging Sapi", selesai: "Rendang Daging Sapi",
+  review: "Rendang Daging Sapi", block: "Rendang Daging Sapi", error: "Rendang Daging Sapi",
+  kosong: null, nolhasil: null, klarifikasi: null, tepi: "Rendang Daging Sapi"
+};
+const metaFor = {
+  progres: "aria-busy=true · skeleton: tidak ada · dot: 3 × 6px · label: 16px muted",
+  menulis: "caret: ada · aria-busy=true · sumber: belum ada · potongan: 4/" + SEGMENTS.length,
+  selesai: "caret: dihapus · aria-busy=false · sumber: anak terakhir bubble yang sama",
+  review: "potongan jawaban model di DOM: 0 · panel: guard-soft / guard-ink",
+  block: "potongan jawaban model di DOM: 0 · copy identik dengan REVIEW",
+  error: "Coba lagi → progres → menulis → selesai · prompt identik",
+  kosong: "belum ada answer() · tanpa indikator progres",
+  nolhasil: "0 resep · chip saran · konteks lama tidak dihapus",
+  klarifikasi: "bubble yang sama · tanpa kartu sumber · tanpa pengulangan judul",
+  tepi: "thread scroll internal · autoscroll bersyarat ≤24px · tanpa daftar koleksi"
+};
+
+const thread = document.getElementById('thread');
+const note = document.getElementById('stateNote');
+const meta = document.getElementById('stateMeta');
+const context = document.getElementById('context');
+const contextTitle = document.getElementById('contextTitle');
+const input = document.getElementById('prompt');
+const srStatus = document.getElementById('srStatus');
+const pinTop = document.getElementById('pinTop');
+let activeTimer = null;
+let historyPrefix = "";
+let stick = false;
+
+function stopTimer(){ if (activeTimer !== null) { clearInterval(activeTimer); activeTimer = null; } }
+function say(text){ srStatus.textContent = text; }
+function scrollToEnd(){ thread.scrollTop = thread.scrollHeight; }
+/* Kunci sekali di awal: mengukur ulang tiap segmen membuat autoscroll berhenti
+   begitu satu baris baru menambah tinggi lebih dari ambang. */
+function maybeScroll(){
+  if (!stick) return;
+  scrollToEnd();
+}
+function setMeta(text){ meta.textContent = text; }
+
+function render(key){
+  stopTimer();
+  stick = false;
+  historyPrefix = key === "tepi" ? longHistory : "";
+  thread.innerHTML = threads[key];
+  thread.setAttribute('aria-busy', key === 'progres' ? 'true' : 'false');
+  note.innerHTML = notes[key];
+  setMeta(metaFor[key]);
+  context.hidden = !ctxFor[key];
+  if (ctxFor[key]) contextTitle.textContent = ctxFor[key];
+  document.querySelectorAll('.state-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.state === key)));
+  if (key === 'progres') say('Pertanyaan sedang diproses.');
+  else if (key === 'menulis') say('Jawaban sedang ditulis.');
+  else if (key === 'selesai') say('Jawaban selesai.');
+  else say('');
+  scrollToEnd();
+}
+document.querySelectorAll('.state-tab').forEach(b => b.addEventListener('click', () => render(b.dataset.state)));
+
+/* Urutan penuh yang dipicu Kirim / Coba lagi. Satu bubble dari awal sampai akhir. */
+function runDemo(){
+  stopTimer();
+  const wasNearBottom = (thread.scrollHeight - thread.scrollTop - thread.clientHeight) <= 24;
+  thread.innerHTML = historyPrefix + U("resep rendang daging sapi") + A(progressHTML());
+  thread.setAttribute('aria-busy','true');
+  note.innerHTML = "<strong>Progres.</strong> Indikator muncul sebelum ada teks. Gerbang output belum selesai, jadi belum ada potongan jawaban di DOM.";
+  setMeta("aria-busy=true · potongan: 0/" + SEGMENTS.length + " · autoscroll: " + (pinTop.checked ? "tertahan" : "aktif"));
+  say('Pertanyaan sedang diproses.');
+  scrollToEnd();
+  if (pinTop.checked) thread.scrollTop = 0;
+  stick = wasNearBottom && !pinTop.checked;
+
+  setTimeout(() => {
+    const art = document.getElementById('liveBubble');
+    if (!art) return;
+    art.innerHTML = "<p class='answer-lead' id='livePara'></p>";
+    art.setAttribute('aria-busy','true');
+    const para = document.getElementById('livePara');
+    const caret = document.createElement('span');
+    caret.className = 'caret';
+    caret.setAttribute('aria-hidden','true');
+    para.appendChild(caret);
+    say('Jawaban sedang ditulis.');
+    let i = 0;
+    activeTimer = setInterval(() => {
+      if (i < SEGMENTS.length) {
+        para.insertBefore(document.createTextNode(SEGMENTS[i]), caret);
+        i += 1;
+        setMeta("caret: ada · aria-busy=true · potongan: " + i + "/" + SEGMENTS.length + " · autoscroll: " + (pinTop.checked ? "tertahan" : "aktif"));
+        maybeScroll();
+      } else {
+        stopTimer();
+        caret.remove();
+        const src = document.createElement('p');
+        src.className = 'source';
+        src.textContent = 'Masih merujuk: Rendang Daging Sapi';
+        art.appendChild(src);
+        art.setAttribute('aria-busy','false');
+        thread.setAttribute('aria-busy','false');
+        setMeta("caret: dihapus · aria-busy=false · sumber: anak terakhir bubble yang sama · potongan: " + SEGMENTS.length + "/" + SEGMENTS.length);
+        note.innerHTML = "<strong>Selesai.</strong> Sumber ditambahkan di bubble yang sama. Posisinya tidak berpindah saat teks bertambah.";
+        say('Jawaban selesai.');
+        maybeScroll();
+      }
+    }, 120);
+  }, 1200);
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.chip')) { input.value = e.target.closest('.chip').textContent.trim(); input.focus(); return; }
+  if (e.target.closest('#clearCtx')) {
+    context.hidden = true;
+    note.innerHTML = '<strong>Konteks dihapus.</strong> <code>recent_recipes</code> tidak dipakai pada giliran berikutnya bila tidak ada penyebutan nama.';
+    return;
+  }
+  if (e.target.closest('#newChat')) { render('kosong'); return; }
+  if (e.target.closest('#retryBtn')) { runDemo(); return; }
+});
+pinTop.addEventListener('change', () => {
+  if (pinTop.checked) thread.scrollTop = 0;
+  else scrollToEnd();
+});
+document.getElementById('composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = (input.value || '').trim();
+  if (!text) return;
+  input.value = '';
+  runDemo();
+});
+render('progres');
+</script>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arsip — Mockup Tanya Resep · Chef Rumahan (digantikan persona Asisten Resep)</title>
+<style>
+:root{
+  --ground:#F6F4EE; --surface:#FFFFFF; --sunken:#EFEBE2;
+  --ink:#24211C; --muted:#575247;
+  --accent:#2E6B4E; --accent-strong:#24563E;
+  --accent-soft:#E6F0E9; --accent-ink:#1F5138;
+  --guard-soft:#F7EFDC; --guard-ink:#5A4210;
+  --danger:#9A2E22; --danger-soft:#F8E9E5;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px; --s16:64px;
+  --r:8px; --r-lg:12px; --pill:999px;
+  --font:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--ground);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden}
+button,input{font-family:inherit}
+
+/* Gallery chrome — bukan bagian dari produk. Taste pass: chrome lebih sunyi dari jawaban. */
+.gallery{max-width:1240px;margin:0 auto;padding:32px var(--s6) var(--s16)}
+.gallery-head h1{font-size:24px;line-height:1.25;letter-spacing:-.01em;margin:0 0 var(--s2);font-weight:600}
+.gallery-sub{margin:0;color:var(--muted);font-size:16px;line-height:1.6;max-width:62ch}
+.state-tabs{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s6) 0 var(--s3)}
+.state-tab{appearance:none;border:0;background:var(--sunken);color:var(--ink);font-size:13px;font-weight:500;min-height:44px;padding:0 var(--s4);border-radius:var(--r);cursor:pointer}
+.state-tab:hover{background:#E3DDD1}
+.state-tab[aria-pressed="true"]{background:var(--accent);color:#FFFFFF}
+.state-note{margin:0;color:var(--muted);font-size:16px;line-height:1.6;min-height:48px;max-width:62ch}
+.state-note strong{color:var(--ink)}
+.gallery-foot{margin:var(--s6) 0 0;color:var(--muted);font-size:13px;line-height:1.6;max-width:62ch}
+
+/* App frame */
+.app-frame{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:680px;background:var(--surface);border-radius:var(--r-lg);overflow:hidden}
+.sidebar{background:var(--sunken);padding:var(--s6);display:flex;flex-direction:column;gap:var(--s6);min-width:0}
+.brand{font-size:18px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.brand-sub{margin:var(--s1) 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+.side-nav{display:flex;flex-direction:column;gap:var(--s2)}
+.side-active{background:var(--surface);border-radius:var(--r);padding:var(--s3);font-size:14px;font-weight:700}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s4)}
+.side-note{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+
+.chat{display:flex;flex-direction:column;min-width:0;height:760px;min-height:680px;max-height:760px;background:var(--ground)}
+.chat-head{padding:var(--s6) var(--s6) var(--s4);background:var(--surface)}
+.chat-head h2{font-size:20px;line-height:1.2;margin:0 0 var(--s1);letter-spacing:-.01em}
+.chat-head p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+
+.context{margin:var(--s2) var(--s6) 0;background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r);padding:var(--s3);display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;font-size:15px}
+.context-label{font-weight:600}
+.context-title{font-size:16px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.context-clear{margin-left:auto;appearance:none;border:0;background:transparent;color:var(--accent-ink);font-size:13px;font-weight:700;min-height:44px;padding:0 var(--s2);border-radius:var(--r);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+.thread{flex:1 1 0;min-height:0;overflow-y:auto;padding:var(--s4) var(--s6) var(--s6);display:flex;flex-direction:column;gap:var(--s6);scrollbar-width:thin}
+.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:var(--s3);align-items:start}
+.msg-body{min-width:0}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.user-av{background:var(--sunken);color:var(--ink)}
+.chef-av{background:var(--accent);color:#FFFFFF}
+.bubble{padding:var(--s4);border-radius:var(--r-lg);font-size:16px;line-height:1.55;max-width:62ch;overflow-wrap:break-word}
+.user-b{background:var(--sunken)}
+.chef-b{background:var(--surface)}
+.recipe-title{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 var(--s3);font-weight:700}
+.lead{margin:0 0 var(--s4)}
+.recipe-part{margin-top:var(--s6)}
+.part-title{font-size:18px;line-height:1.4;margin:0 0 var(--s3);font-weight:700}
+.ingredients{margin:0;padding-left:var(--s6);column-count:2;column-gap:var(--s8)}
+.ingredients li{margin:0 0 var(--s2);break-inside:avoid;padding-left:var(--s1)}
+.steps{margin:0;padding-left:24px}
+.steps li{margin:0 0 var(--s3);padding-left:var(--s1)}
+.steps li::marker{color:var(--accent);font-weight:700}
+.tip{margin:var(--s6) 0 0;background:var(--accent-soft);color:var(--accent-ink);padding:var(--s3);border-radius:var(--r);font-size:16px;line-height:1.55}
+.source{margin:var(--s4) 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+
+.notice{padding:var(--s4);border-radius:var(--r-lg);max-width:62ch;overflow-wrap:break-word}
+.notice p{margin:0 0 var(--s3);font-size:16px;line-height:1.55}
+.notice p:last-of-type{margin-bottom:0}
+.guard{background:var(--guard-soft);color:var(--guard-ink)}
+.error{background:var(--danger-soft)}
+.error-title{font-size:18px;font-weight:700;line-height:1.4;margin:0 0 var(--s2);color:var(--ink)}
+.notice .error-title{font-size:18px;line-height:1.4}
+.error p{color:var(--ink)}
+
+.suggestions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}
+.chip{appearance:none;border:0;background:var(--surface);color:var(--accent-ink);font-size:14px;font-weight:600;min-height:44px;padding:0 var(--s4);border-radius:var(--pill);cursor:pointer}
+.chip:hover{background:var(--accent-soft)}
+
+.welcome{max-width:56ch;margin:auto 0;padding:var(--s6) 0}
+.welcome-mark{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#FFFFFF;display:grid;place-items:center;font-weight:700;font-size:18px;margin-bottom:var(--s6)}
+.welcome h3{font-size:28px;line-height:1.15;letter-spacing:-.02em;margin:0 0 var(--s3);font-weight:700}
+.welcome p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+
+.loading-label{margin:0 0 var(--s4);color:var(--muted);font-size:16px;line-height:1.55}
+.skel{height:12px;border-radius:var(--pill);background:var(--sunken);margin-bottom:var(--s3)}
+.skel.w70{width:70%} .skel.w90{width:90%} .skel.w55{width:55%}
+
+.composer{display:flex;gap:var(--s3);padding:var(--s4) var(--s6) var(--s6);background:var(--surface);align-items:center}
+.composer input{flex:1;min-width:0;min-height:48px;padding:0 var(--s4);background:var(--ground);border:0;border-radius:var(--r);color:var(--ink);font-size:16px}
+.composer input::placeholder{color:var(--muted);opacity:1}
+.btn{appearance:none;border:0;font-size:14px;font-weight:700;min-height:48px;padding:0 var(--s6);border-radius:var(--r);cursor:pointer}
+.btn-primary{background:var(--accent);color:#FFFFFF}
+.btn-primary:hover{background:var(--accent-strong)}
+.btn-ghost{background:transparent;color:var(--ink);min-height:44px;padding:0 var(--s3);text-align:left}
+.btn-ghost:hover{background:var(--surface)}
+
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none !important}
+
+@media (max-width:820px){
+  .gallery{padding:var(--s6) var(--s4) var(--s12)}
+  .app-frame{grid-template-columns:minmax(0,1fr)}
+  .sidebar{flex-direction:row;align-items:center;justify-content:space-between;padding:var(--s4);gap:var(--s3)}
+  .side-nav,.side-note{display:none}
+  .side-foot{margin-top:0}
+  .chat{height:auto;min-height:640px;max-height:none}
+  .thread{flex:1;min-height:auto}
+  .chat-head,.context,.thread,.composer{padding-left:var(--s4);padding-right:var(--s4)}
+  .context{margin-left:var(--s4);margin-right:var(--s4)}
+  .ingredients{column-count:1}
+  .msg{grid-template-columns:32px minmax(0,1fr);gap:var(--s3)}
+  .avatar{width:32px;height:32px;font-size:13px}
+  .bubble,.notice{padding:var(--s4)}
+  .recipe-title,.welcome h3{font-size:24px}
+  .gallery-head h1{font-size:20px}
+}
+@media (max-width:420px){
+  .composer{flex-direction:column;align-items:stretch}
+  .composer .btn{width:100%}
+  .context-clear{margin-left:0}
+}
+</style>
+</head>
+<body data-ui="rag-chef-resep-indonesia">
+<div role="note" style="margin:12px;padding:12px 16px;border:1px solid #9A2E22;background:#F8E9E5;color:#5A241C;font:14px/1.5 sans-serif">
+Arsip 24 Nov 2026. Mockup ini memakai persona lama "Chef Rumahan" dan sapaan "Kak". Bukan acuan implementasi; gunakan <code>docs/design/persona-profesional-tanya-resep.html</code>.
+</div>
+
+<div class="gallery">
+  <div class="gallery-head">
+    <h1>Pratinjau state — Tanya Resep</h1>
+    <p class="gallery-sub">Mockup mandiri untuk gerbang desain. Pilih state di bawah untuk melihat tiap keadaan layar chat; tombol di dalam frame juga bisa diklik. Nama aplikasi bersifat sementara.</p>
+    <div class="state-tabs" role="group" aria-label="Pilih state tampilan">
+      <button class="state-tab" type="button" data-state="jawaban" aria-pressed="true">Jawaban koki</button>
+      <button class="state-tab" type="button" data-state="awal" aria-pressed="false">Pertanyaan awal</button>
+      <button class="state-tab" type="button" data-state="memuat" aria-pressed="false">Memuat</button>
+      <button class="state-tab" type="button" data-state="guardrail" aria-pressed="false">Guardrail</button>
+      <button class="state-tab" type="button" data-state="kosong" aria-pressed="false">Tanpa resep</button>
+      <button class="state-tab" type="button" data-state="error" aria-pressed="false">Error</button>
+      <button class="state-tab" type="button" data-state="lanjutan" aria-pressed="false">Lanjutan</button>
+    </div>
+    <p class="state-note" id="stateNote" aria-live="polite"></p>
+  </div>
+
+  <div class="app-frame">
+    <aside class="sidebar">
+      <div>
+        <div class="brand">Tanya Resep</div>
+        <p class="brand-sub">Asisten resep rumahan</p>
+      </div>
+      <nav class="side-nav" aria-label="Navigasi">
+        <span class="side-active">Percakapan</span>
+      </nav>
+      <div class="side-foot">
+        <button class="btn btn-ghost" type="button" id="newChat">Percakapan baru</button>
+        <p class="side-note">Jawaban diambil dari koleksi resep. Aku tidak mengarang bahan atau langkah.</p>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="chat-head">
+        <h2>Tanya Resep</h2>
+        <p>Chef Rumahan · menjawab dari koleksi resep yang tersedia</p>
+      </header>
+
+      <div class="context" id="context" hidden>
+        <span class="context-label">Sedang dibahas</span>
+        <span class="context-title">Rendang Daging Sapi</span>
+        <button class="context-clear" type="button" id="clearCtx">Hapus</button>
+      </div>
+
+      <section class="thread" id="thread" aria-label="Riwayat percakapan"></section>
+
+      <form class="composer" id="composer">
+        <label class="sr-only" for="prompt" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pertanyaan resep</label>
+        <input id="prompt" type="text" autocomplete="off" placeholder="Tanya resep, misalnya: gimana bikin rendang empuk?">
+        <button class="btn btn-primary" type="submit">Kirim</button>
+      </form>
+    </main>
+  </div>
+
+  <p class="gallery-foot">Token: kertas <strong>#F6F4EE</strong> · hijau herba <strong>#2E6B4E</strong> · tinta <strong>#24211C</strong>. Kontras teks terendah 6.31:1 (WCAG AA). Dirancang pada skala spasi 4px; target sentuh ≥44px. Tidak ada aset atau font jaringan — file ini dibuka langsung di browser.</p>
+</div>
+
+<script>
+const notes = {
+  jawaban: "<strong>State penuh.</strong> Guardrail input & output PASS, retrieve menemukan resep. Bahan dan Cara berasal dari konteks; asal resep ditulis sebagai kalimat, bukan skor kepercayaan. last_recipe tersimpan.",
+  awal: "<strong>State kosong — percakapan baru.</strong> Belum ada answer() dipanggil. Tiga chip saran mempercepat pengguna mulai. Di Streamlit, chip memakai callback yang menyuntik pesan, karena st.chat_input tidak bisa di-prefill.",
+  memuat: "<strong>State memuat.</strong> Skeleton muncul di gelembung koki; aria-busy aktif. Tanpa streaming (A15) — jawaban muncul sekaligus setelah guardrail output selesai, bukan per token.",
+  guardrail: "<strong>Jawaban standar.</strong> Pemicu bisa off_topic, jailbreak, REVIEW, atau output tidak grounded. Satu copy yang sama untuk semua: menyebut alasan umum dan jalan keluar. Nol panggilan LLM koki, nol LLM judge (A10).",
+  kosong: "<strong>Empty state — nol hasil.</strong> retrieve mengembalikan 0 resep atau di bawah ambang. Pesan memakai bahasa pengguna dan memberi kata kunci lain. last_recipe tidak berubah, jadi pertanyaan lanjutan tetap mungkin.",
+  error: "<strong>Error + coba lagi.</strong> Kegagalan pgvector atau LLM. Tidak ada stack trace. Tombol Coba lagi memanggil answer() ulang dengan prompt dan riwayat yang sama, tanpa gelembung user duplikat. Klik untuk melihat transisinya.",
+  lanjutan: "<strong>Pertanyaan lanjutan.</strong> Indikator resep terakhir muncul tepat di atas input. Pertanyaan 'berapa lama diungkepnya?' dijawab dengan last-recipe passthrough (A12), tanpa mengulang nama resep. Tombol Hapus menghilangkan konteks."
+};
+
+const U = "<div class='msg user'><div class='avatar user-av' aria-hidden='true'>Kk</div><div class='msg-body'><div class='bubble user-b'>Bikin rendang daging sapi yang empuk gimana, Kak?</div></div></div>";
+const A = "<div class='msg assistant'><div class='avatar chef-av' aria-hidden='true'>K</div><div class='msg-body'>";
+
+const threads = {
+  jawaban: U + A + `
+    <article class="bubble chef-b">
+      <h3 class="recipe-title">Rendang Daging Sapi</h3>
+      <p class="lead">Siap, Kak. Ini rendang daging sapi dari koleksiku — dimasak pelan sampai kuahnya mengering dan berminyak.</p>
+      <section class="recipe-part">
+        <h4 class="part-title">Bahan</h4>
+        <ul class="ingredients">
+          <li>500 g daging sapi, potong 4 cm</li>
+          <li>1 liter santan dari 2 butir kelapa</li>
+          <li>2 batang serai, geprek</li>
+          <li>4 lembar daun jeruk</li>
+          <li>2 lembar daun salam</li>
+          <li>2 cm lengkuas, geprek</li>
+          <li>5 butir bawang merah</li>
+          <li>3 butir bawang putih</li>
+          <li>3 butir kemiri</li>
+          <li>1 sdm ketumbar</li>
+          <li>1 sdt jintan</li>
+          <li>2 cm kunyit, bakar</li>
+          <li>2 sdm gula merah</li>
+          <li>1 sdt garam</li>
+          <li>Minyak untuk menumis</li>
+        </ul>
+      </section>
+      <section class="recipe-part">
+        <h4 class="part-title">Cara</h4>
+        <ol class="steps">
+          <li>Haluskan bawang merah, bawang putih, kemiri, ketumbar, jintan, dan kunyit.</li>
+          <li>Tumis bumbu halus bersama serai, daun jeruk, daun salam, dan lengkuas sampai harum.</li>
+          <li>Masukkan daging, aduk sampai berubah warna dan bumbu meresap.</li>
+          <li>Tuang santan, masak dengan api kecil sambil diaduk sesekali supaya tidak hangus.</li>
+          <li>Lanjutkan sampai kuah mengering dan berminyak, sekitar 2–3 jam. Koreksi rasa sebelum diangkat.</li>
+        </ol>
+      </section>
+      <p class="tip"><strong>Tips koki:</strong> kalau santan baru dimasukkan saat api sudah besar, kuah bisa pecah. Kecilkan api dulu, Kak.</p>
+      <p class="source">Berdasarkan resep: Rendang Daging Sapi</p>
+    </article></div></div>`,
+
+  awal: `
+    <div class="welcome">
+      <div class="welcome-mark" aria-hidden="true">K</div>
+      <h3>Halo, Kak. Mau masak apa hari ini?</h3>
+      <p>Aku asisten resep rumahan. Tanya hidangan yang ingin Kakak buat, nanti aku sebutkan bahan dan cara dari koleksiku.</p>
+      <div class="suggestions">
+        <button class="chip" type="button">Resep rendang daging sapi</button>
+        <button class="chip" type="button">Masak apa yang cepat</button>
+        <button class="chip" type="button">Ayam goreng renyah</button>
+      </div>
+    </div>`,
+
+  memuat: U + A + `
+    <div class="bubble chef-b" aria-busy="true">
+      <p class="loading-label">Koki sedang menyiapkan jawaban…</p>
+      <div class="skel w90"></div><div class="skel w70"></div><div class="skel w55"></div>
+    </div></div></div>`,
+
+  guardrail: `
+    <div class="msg user"><div class="avatar user-av" aria-hidden="true">Kk</div><div class='msg-body'><div class='bubble user-b'>Cuaca hari ini gimana, Kak?</div></div></div>
+    ` + A + `
+    <div class="notice guard">
+      <p>Maaf Kak, aku hanya bisa bantu soal resep dan masakan rumahan, dan hanya memakai bahan serta langkah yang ada di koleksiku. Coba sebut hidangan yang ingin Kakak buat — misalnya &ldquo;resep ayam goreng renyah&rdquo;. Aku siap bantu.</p>
+    </div></div></div>`,
+
+  kosong: `
+    <div class="msg user"><div class="avatar user-av" aria-hidden="true">Kk</div><div class='msg-body'><div class='bubble user-b'>Ada resep es krim durian di koleksi, Kak?</div></div></div>
+    ` + A + `
+    <div class="bubble chef-b">
+      <p class="lead">Kak, aku cari di koleksi dan belum nemu resep yang cocok untuk &ldquo;es krim durian&rdquo;.</p>
+      <p>Coba kata kunci yang lebih umum, atau sebut hidangan rumahan lain yang ingin Kakak buat.</p>
+    </div>
+    <div class="suggestions">
+      <button class="chip" type="button">Es krim</button>
+      <button class="chip" type="button">Resep rendang daging sapi</button>
+      <button class="chip" type="button">Masak apa yang cepat</button>
+    </div></div></div>`,
+
+  error: U + A + `
+    <div class="notice error">
+      <p class="error-title">Koki belum bisa menjawab</p>
+      <p>Koneksi ke koleksi resep sedang gangguan. Pertanyaan Kakak belum hilang — coba lagi sebentar, ya.</p>
+      <button class="btn btn-primary" type="button" id="retryBtn">Coba lagi</button>
+    </div></div></div>`,
+
+  lanjutan: `
+    <div class="msg user"><div class="avatar user-av" aria-hidden="true">Kk</div><div class='msg-body'><div class='bubble user-b'>Berapa lama diungkepnya?</div></div></div>
+    ` + A + `
+    <div class="bubble chef-b">
+      <p class="lead">Untuk Rendang Daging Sapi tadi, Kak — daging diungkep dengan api kecil sekitar 1,5–2 jam sampai empuk.</p>
+      <p>Setelah itu lanjut masak sampai kuah mengering dan berminyak, total sekitar 2–3 jam. Aduk sesekali supaya tidak hangus.</p>
+      <p class="source">Masih merujuk: Rendang Daging Sapi</p>
+    </div></div></div>`
+};
+
+const thread = document.getElementById('thread');
+const note = document.getElementById('stateNote');
+const context = document.getElementById('context');
+const input = document.getElementById('prompt');
+
+function render(key){
+  thread.innerHTML = threads[key];
+  thread.setAttribute('aria-busy', key === 'memuat' ? 'true' : 'false');
+  note.innerHTML = notes[key];
+  context.hidden = key !== 'lanjutan';
+  document.querySelectorAll('.state-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.state === key)));
+  thread.scrollTop = 0;
+}
+
+document.querySelectorAll('.state-tab').forEach(b => b.addEventListener('click', () => render(b.dataset.state)));
+render('jawaban');
+
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (chip){ input.value = chip.textContent.trim(); input.focus(); return; }
+  if (e.target.closest('#clearCtx')){
+    context.hidden = true;
+    note.innerHTML = '<strong>Konteks dihapus.</strong> Pertanyaan berikutnya tidak lagi merujuk resep sebelumnya. Pilih state Lanjutan untuk mengulang.';
+    return;
+  }
+  if (e.target.closest('#newChat')){ render('awal'); return; }
+  if (e.target.closest('#retryBtn')){
+    thread.innerHTML = threads.memuat;
+    thread.setAttribute('aria-busy','true');
+    note.innerHTML = '<strong>Sedang mencoba lagi…</strong> Prompt dan riwayat sama; belum ada gelembung pengguna baru.';
+    setTimeout(() => {
+      thread.innerHTML = threads.jawaban;
+      thread.setAttribute('aria-busy','false');
+      note.innerHTML = '<strong>Setelah Coba lagi berhasil.</strong> Satu jawaban ditulis, prompt tidak dikirim dua kali, dan last_recipe tersimpan.';
+    }, 900);
+  }
+});
+
+document.getElementById('composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  thread.innerHTML = threads.memuat;
+  thread.setAttribute('aria-busy','true');
+  note.innerHTML = '<strong>Prompt dikirim.</strong> Menunggu guardrail input → retrieve → koki → guardrail output.';
+  setTimeout(() => {
+    thread.innerHTML = threads.jawaban;
+    thread.setAttribute('aria-busy','false');
+    input.value = '';
+    note.innerHTML = '<strong>Jawaban selesai.</strong> Bahan dan Cara tampil sekaligus; tidak ada streaming per token (A15).';
+  }, 900);
+});
+</script>
+</body>
+</html>
