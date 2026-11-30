@@ -1,13 +1,3 @@
-"""HTTP POST seam shared by the chef client, embeddings, and System One guardrail.
-
-Uses a persistent `httpx.Client` (HTTP keep-alive pool) so consecutive calls to
-OpenCode Go and Kenari reuse TLS/TCP connections instead of handshaking on every
-turn. `extra_headers` carries what a gateway requires beyond the bearer token
-(OpenCode Go needs `User-Agent` and `x-opencode-session`). Errors carry a short,
-user-readable message built from the status code only and never include request
-headers, so neither the bearer token nor a session id can leak into a log line.
-"""
-
 from __future__ import annotations
 
 import threading

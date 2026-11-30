@@ -1,23 +1,3 @@
-"""Embed `chunks.content` with Qwen3 0.6B through the Kenari `/embeddings` API.
-
-Spec `embedding-qwen3-kenari` / ADR 0005: 1024 dimensions, one request per batch
-of at most 64 texts. No local model library is imported on the runtime path:
-`load_model()` returns the cheap Kenari configuration from `rag.config`, and
-every vector comes from `rag.transport.post_json`.
-
-Idempotent by construction: a row is picked only while `embedding_qwen` is NULL,
-so a rerun after a partial batch writes the rest and nothing else. Width is
-guaranteed by the column type `vector(1024)`, not by a runtime check, so the
-pending predicate stays a plain NULL test and never scans vector dimensions.
-The API is the source of the vectors; results are put back in input order
-through each item's `index`, and a missing, duplicated, or wrong-width vector is
-an error rather than a silently padded row.
-
-Run: `python -m rag.embed` with `PG_DSN`, `KENARI_BASE_URL`, and `KENARI_API_KEY`
-in the environment or in `.env`. This module does not run itself from a test or
-from another lane.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -42,26 +22,12 @@ WHERE embedding_qwen IS NULL
 ORDER BY id
 LIMIT %s
 """
-"""Rows still waiting for a Qwen vector: a plain NULL test.
-
-Width is not checked here. `chunks.embedding_qwen` is declared `vector(1024)`,
-so a non-NULL value already has 1024 dimensions; adding `vector_dims(...)`
-would scan 29k rows on every retrieval gate for no possible gain.
-
-Only the LIMIT is bound, hence one parameter at the call site.
-"""
 
 COUNT_SQL = """
 SELECT count(*)
 FROM chunks
 WHERE embedding_qwen IS NULL
 """
-"""Number of chunks still missing a Qwen vector.
-
-Same reasoning as `PENDING_SQL`: the `vector(1024)` column type guarantees the
-width, so the count is a NULL test with no parameters.
-"""
-
 UPDATE_SQL = """
 UPDATE chunks
 SET embedding_qwen = %s::vector, updated_at = now()
@@ -72,12 +38,6 @@ Logger = Callable[[str], Any]
 
 
 class EmbeddingIncompleteError(RuntimeError):
-    """Similarity search was asked for while chunks still have no Qwen vector.
-
-    A partially embedded collection answers from a fraction of the recipes
-    without failing, so retrieval refuses instead. The message carries the count
-    and the fix, never the DSN.
-    """
 
     def __init__(self, pending: int) -> None:
         self.pending = pending
@@ -88,12 +48,6 @@ class EmbeddingIncompleteError(RuntimeError):
 
 
 def load_model(name: str | None = None) -> Any:
-    """Return the Kenari embedding client settings, not a local model.
-
-    Nothing is downloaded and no weights are held; the object is only a
-    base URL, key, and model name. `name` overrides `KENARI_EMBEDDING_MODEL`
-    for the operator CLI, so the environment stays the default.
-    """
     config = embedding_config()
     if name and name != config.model:
         config = replace(config, model=name)
@@ -107,13 +61,7 @@ def embed_texts(
     batch_size: int = BATCH_SIZE,
     post: Callable[..., dict[str, Any]] | None = None,
 ) -> list[list[float]]:
-    """Embed `texts` in one `/embeddings` request, returning vectors in input order.
 
-    `batch_size` is capped by `BATCH_SIZE`: the API accepts at most 64 inputs per
-    request, so a caller that asks for more is refused instead of split into
-    silently repeated calls. There is no retry on this path; a transport or
-    response failure surfaces to the caller.
-    """
     items = list(texts)
     if not items:
         return []
@@ -161,12 +109,7 @@ def _validated_vector(embedding: Any) -> list[float]:
 
 
 def _ordered_vectors(response: Any, expected: int) -> list[list[float]]:
-    """Vectors from the API response, restored to input order via `index`.
 
-    The response is data, not an ordered list: an item carries its own `index`,
-    so a server that reorders the batch cannot silently attach the wrong recipe
-    to the wrong row. Incomplete data is a hard error, not a partial write.
-    """
     data = response.get("data") if isinstance(response, dict) else None
     if not isinstance(data, list) or len(data) != expected:
         got = len(data) if isinstance(data, list) else 0
@@ -202,11 +145,6 @@ def vector_literal(values: Iterable[float]) -> str:
 
 
 def count_pending(conn: Any) -> int:
-    """Count chunks whose `embedding_qwen` is still NULL.
-
-    No dimension parameter is sent: `chunks.embedding_qwen` is a `vector(1024)`
-    column, so the column type, not this query, is what guarantees the width.
-    """
     with conn.cursor() as cursor:
         cursor.execute(COUNT_SQL)
         row = cursor.fetchone()
@@ -218,17 +156,6 @@ _verified_conns: set[tuple[int, Any]] = set()
 
 
 def ensure_embedded(conn: Any) -> None:
-    """Raise `EmbeddingIncompleteError` unless every chunk has a Qwen vector.
-
-    "Complete" means no NULL `embedding_qwen`: the column is `vector(1024)`, so
-    the type guarantees the width and this gate is a cheap NULL test, not a
-    per-row dimension scan. Retrieval calls this before touching the vector
-    index: a half-built index silently ranks from a subset, which reads like a
-    wrong answer rather than a setup problem.
-
-    Once verified `0` on a real open persistent connection (`conn.closed is
-    False`), subsequent queries on that connection skip the extra round-trip.
-    """
     cacheable = getattr(conn, "closed", None) is False
     key = (id(conn), count_pending)
     if cacheable:
@@ -261,13 +188,6 @@ def write_pending(
     log: Logger = print,
     label: str = "embed",
 ) -> int:
-    """Write vectors batch by batch until no pending row remains.
-
-    One loop serves `embed_pending` and the operator backfill; each caller
-    brings its own `embed_fn`. `dry_run` counts and logs without calling
-    `embed_fn` or writing. Every batch commits, so an interruption keeps
-    finished work and the next run continues from the pending predicate.
-    """
     check_batch_size(batch_size)
 
     pending = count_pending(conn)
@@ -311,11 +231,6 @@ def embed_pending(
     dry_run: bool = False,
     post: Callable[..., dict[str, Any]] | None = None,
 ) -> int:
-    """Write embeddings batch by batch until no pending row remains.
-
-    Returns the number of rows written. `post=None` keeps the runtime transport,
-    `rag.transport.post_json`; `dry_run` only counts and logs.
-    """
     return write_pending(
         conn,
         lambda texts: embed_texts(model, texts, batch_size=batch_size, post=post),

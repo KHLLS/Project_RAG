@@ -1,12 +1,3 @@
-"""PostgreSQL connection seam with optional thread-safe connection reuse.
-
-`psycopg` is imported lazily so tests and the import graph stay offline; the
-actionable message is raised where the connection is actually attempted.
-`borrow_connection()` reuses one persistent connection across retrieval turns
-so TCP/TLS setup (~200 ms) is skipped and `psycopg 3` prepared statements stay
-warm.
-"""
-
 from __future__ import annotations
 
 import threading

@@ -1,22 +1,3 @@
-"""Hybrid retrieval seam: top-3 recipes, each with all of its chunks.
-
-One scored statement fuses two signals per chunk,
-`VECTOR_WEIGHT * cosine + LEXICAL_WEIGHT * trigram(title)`, over ids
-nominated by `chunks_embedding_hnsw_idx` and `chunks_title_trgm_idx`.
-Hits group per `recipe_id`; recipes rank by best `score`, then `distance`,
-then `first_seen`; `loves` / `source_url` are citation only, never ranking.
-Candidate caps are constants, `MAX_CANDIDATES` refuses more ids than the caps
-can nominate, and capped candidates can silently answer a different twelve:
-`_search` proves every dropped chunk harmless (exactness guard) and falls
-back to `FULL_SEARCH_SQL` over every embedded chunk when it cannot.
-
-Routing runs only on a finished index: `ensure_embedded` gates both the
-`recipe_id` follow-up (A12) and the similarity path, so a partial embed run
-fails loudly instead of answering from a subset.
-
-See `docs/adr/0007-retrieval-exactness-guard.md` for the proof and history.
-"""
-
 from __future__ import annotations
 
 import math
@@ -62,17 +43,6 @@ _RECIPE_COLUMNS = _BASE_COLUMNS
 
 
 def _weight_literal(value: float) -> str:
-    """A finite, non-negative weight as a SQL literal.
-
-    Weights are constants, not user text, so they are interpolated instead of
-    bound: the statement keeps exactly three bind parameters (vector, query,
-    limit), and `float()` is the gate that stops a non-number reaching the SQL.
-
-    A negative weight would invert the fused score while the exactness ceiling
-    below still treats the vector term as bounded by `vector_weight`: a chunk
-    with the *worst* distance would score highest, so no candidate set could be
-    proven sufficient. Refusing the sign keeps the guard's premise true.
-    """
     number = float(value)
     if not math.isfinite(number):
         raise ValueError(f"bobot harus berupa angka berhingga, bukan {value!r}")
@@ -84,15 +54,6 @@ def _weight_literal(value: float) -> str:
 def _sql_weights(
     vector_weight: float, lexical_weight: float
 ) -> tuple[float, float]:
-    """The weights exactly as the SQL literals represent them.
-
-    `_weight_literal` writes six significant digits, so a caller's `0.5000006`
-    reaches the server as `0.500001`. The exactness guard must reason with that
-    same number: while it used the caller's float, a twelfth score between the
-    two ceilings (`0.6500006` vs `0.650001`) made it trust capped rows a
-    dropped chunk at distance zero could still beat. Rounding once here, with
-    the same function that builds the statement, keeps both sides on one value.
-    """
     return (
         float(_weight_literal(vector_weight)),
         float(_weight_literal(lexical_weight)),
@@ -102,13 +63,6 @@ def _sql_weights(
 def _search_sql(
     vector_weight: float, lexical_weight: float, *, candidates: bool = True
 ) -> str:
-    """The scored statement; `candidates=False` is the full-collection original.
-
-    Both variants keep the same fused formula, final order, and three bind
-    parameters (vector, query, limit), so `FULL_SEARCH_SQL` is the pre-refactor
-    statement and can serve as the exactness fallback without a second copy of
-    the ranking rules drifting from this one.
-    """
     vector = _weight_literal(vector_weight)
     lexical = _weight_literal(lexical_weight)
     id_filter = "      AND id = ANY(ARRAY[{ids}]::bigint[])\n" if candidates else ""
@@ -131,28 +85,6 @@ LIMIT %s
 
 
 def _candidate_sql() -> str:
-    """Ids from the two existing indexes, plus the cut that bounds the rest.
-
-    The nearest-vector branch has no `embedding_qwen IS NOT NULL` filter on
-    purpose: the HNSW index cannot hold NULLs, and a filter on an index scan
-    makes pgvector stop at `hnsw.ef_search` rows instead of filling the LIMIT.
-
-    The trigram branch sorts by `similarity(title, …)` before its LIMIT: the `%`
-    predicate alone is a similarity floor, not a row cap, so without the ORDER BY
-    the surviving ids would be whatever the GIN index happened to emit. `id` is
-    the tie-break so the same query nominates the same ids twice. The ORDER BY
-    reuses the projected alias, which keeps this statement at three binds
-    (vector, title for the projection, title for the predicate).
-
-    Each row also carries `nearest_count` and `similarity_cut`. The similarity
-    cut is exact because the trigram branch orders every `%` match before its
-    cap: a chunk in neither branch has `similarity <= similarity_cut`. No
-    `distance_cut` is reported any more. The maximum distance of the 600 rows
-    HNSW returned is not a bound on the chunks it did not return (it returned
-    600 rows, so its maximum is at least the true 600th distance, and a probe
-    found true neighbours below it). Treating that number as a cut-off is what
-    made the old bound unsound, so `_capped_rows_are_safe` no longer receives it.
-    """
     return f"""
 WITH nearest AS (
     SELECT id, embedding_qwen <=> %s::vector AS distance
@@ -261,21 +193,6 @@ def retrieve(
     lexical_weight: float = LEXICAL_WEIGHT,
     extra_queries: Iterable[str] | None = None,
 ) -> list[Recipe]:
-    """Return up to `limit` recipes for `query`, each with all of its chunks.
-
-    With `recipe_id`, the follow-up path is taken: those chunks are fetched by
-    id and no query embedding or similarity search happens. If the id no longer
-    exists, retrieval falls back to the similarity path.
-
-    `extra_queries` are dish names a recommendation question was expanded into.
-    Each is searched on its own and the best recipe of every search is taken in
-    turn, so one dominant query cannot crowd the others out. The user's own
-    sentence is searched last.
-
-    The embedding gate runs before that branch, so both the `recipe_id` path and
-    the similarity fallback raise `embed.EmbeddingIncompleteError` while any
-    chunk is still without an embedding.
-    """
     if conn is None:
         with db.borrow_connection() as shared:
             return retrieve(
@@ -373,21 +290,6 @@ def _interleave(ranked: list[list[Recipe]], limit: int) -> list[Recipe]:
 
 
 def group_recipes(rows: Iterable[dict[str, Any]], limit: int = RECIPE_LIMIT) -> list[Recipe]:
-    """Group chunk rows per recipe, rank by best hybrid score, keep top `limit`.
-
-    The fused vector+trigram `score` decides the recipe order, not only which 12
-    chunks enter grouping: a recipe whose best chunk scores higher ranks first
-    even when that chunk's cosine distance is larger. `distance` stays on the
-    result and is the second sort key, so equal scores fall back to the closer
-    vector; `first_seen` (the chunk order the SQL returned) is the last resort.
-    `loves` is copied into the result for citation but never read by the sort.
-
-    A19: recipes are deduplicated on the normalized title before the `limit` cut,
-    so two `recipe_id`s carrying "Tempe & Tahu Bacem" (tempe:29, tahu:48) cannot
-    fill two of the three slots. The representative is whichever duplicate the
-    sort already put first — best score, then closest, then earliest — and its
-    chunks are left untouched.
-    """
     first_seen: dict[str, int] = {}
     best_distance: dict[str, float] = {}
     best_score: dict[str, float] = {}
@@ -498,16 +400,6 @@ def _warmup_enabled(modules: Any = None) -> bool:
 
 
 def _get_model() -> Any:
-    """Resolve the embedding client settings once per process, then reuse them.
-
-    The lock makes that true when the warm-up thread is still reading the
-    environment while the first request arrives; without it both would resolve
-    the same configuration twice.
-
-    `embed.load_model()` must not call back into `_get_model()`: `_model_lock` is
-    a plain `Lock`, not a reentrant one, so a callback from inside the load would
-    deadlock the thread that holds it.
-    """
     global _model
     if _model is _UNSET:
         with _model_lock:
@@ -517,11 +409,6 @@ def _get_model() -> Any:
 
 
 def warm_up() -> None:
-    """Resolve the Kenari embedding settings before the first question.
-
-    No weights are downloaded: `embed.load_model()` returns the API client
-    configuration, so warm-up is cheap and cannot block on a local model.
-    """
     _get_model()
 
 
@@ -543,30 +430,6 @@ def _search(
     vector_weight: float = VECTOR_WEIGHT,
     lexical_weight: float = LEXICAL_WEIGHT,
 ) -> list[dict[str, Any]]:
-    """Rank chunks by the fused formula the full scan uses, from index candidates.
-
-    Candidate ids come from `CANDIDATE_SQL` (HNSW + trigram). They are
-    interpolated into the scored statement, not bound: the statement keeps three
-    bind parameters (vector, query, limit) and the tests can then prove the fused
-    score never runs over the full collection by default. The ids are bigints
-    read from our own candidate query and pass through `int()` first, so no user
-    text reaches the SQL text. Weights are module or caller constants and are part
-    of the SQL, never a bind parameter.
-
-    Capping the candidates changes the answer whenever a chunk outside both caps
-    outranks one inside: for `resep`, `sapi:548` ("Rawon Sapi Resep Emak", trigram
-    0.286 below the threshold, distance 0.651 beyond the 600th) was the old number
-    one. So the capped rows are only returned when `_capped_rows_are_safe` proves
-    that nothing dropped can enter or reorder them; otherwise the same inputs go
-    through `FULL_SEARCH_SQL`, the pre-refactor statement. Strong dish queries
-    prove it with a score comparison alone; the rest pay a short exact distance
-    scan, and only a query that actually has a threat pays the old full scan.
-
-    The weights are rounded to the SQL literal's six significant digits before
-    either statement is built, and the same rounded pair feeds the exactness
-    guard. The guard and the statement must compute the same ceiling; the raw
-    caller float would let the guard trust a value the SQL never scored with.
-    """
     vector_weight, lexical_weight = _sql_weights(vector_weight, lexical_weight)
     default_weights = (vector_weight, lexical_weight) == (VECTOR_WEIGHT, LEXICAL_WEIGHT)
     sql = (
@@ -626,15 +489,7 @@ def _capped_rows_are_safe(
     vector_weight: float,
     lexical_weight: float,
 ) -> bool:
-    """Prove no chunk outside the candidates can enter or reorder the capped `limit`.
 
-    1. A dropped chunk has `similarity <= similarity_cut`, so it scores at most `vector_weight + lexical_weight * similarity_cut`; a twelfth strictly above that ceiling is safe with no extra query.
-    2. Below the ceiling only `distance < 1 - (twelfth - lexical_weight * similarity_cut) / vector_weight` can still win; one exact inclusive `EXISTS` query (`_RISK_SQL`) settles the band.
-
-    Any doubt (unfilled vector branch, fewer rows than `limit`, no similarity cut) returns `False` and the caller pays the full statement.
-
-    See `docs/adr/0007-retrieval-exactness-guard.md`.
-    """
     if similarity_cut is None:
         return False
     if nearest_count < VECTOR_CANDIDATES:

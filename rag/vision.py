@@ -1,10 +1,3 @@
-"""Vision ingredient extraction for photo-based recipe recommendations.
-
-Users can upload or snap a photo of ingredients they have on hand. One short
-multimodal call lists the visible Indonesian cooking ingredients, which then
-feed the standard discovery + retrieval + chef pipeline.
-"""
-
 from __future__ import annotations
 
 import base64

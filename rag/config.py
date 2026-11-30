@@ -1,21 +1,3 @@
-"""Configuration seams: `.env` reading, OpenCode Go credentials, `PG_DSN`.
-
-Secrets stay in the environment or in the git-ignored `.env`; nothing here logs
-or embeds a key. `parse_env` is a tiny `.env` reader rather than a new
-dependency, and it strips the inline comment those lines carry
-(`https://opencode.ai/zen/go/v1 # gateway`, spec A8 prasyarat).
-
-One gateway serves both chat roles (ADR 0004): `chef_config()` returns the
-chat-completions model the chef writes with, `guardrail_config()` returns the
-`decision` model System One gates with. They share `OPENCODE_API_KEY`,
-`OPENCODE_BASE_URL`, and `OPENCODE_SESSION`, and differ only in the model env
-var, so a missing OpenCode key cannot silently fall back to another provider.
-
-Embeddings are separate again (ADR 0005): `embedding_config()` reads the Kenari
-`/embeddings` endpoint with its own `KENARI_API_KEY`, so embedding traffic does
-not borrow the OpenCode gateway or its credentials.
-"""
-
 from __future__ import annotations
 
 import os
@@ -25,10 +7,6 @@ from pathlib import Path
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
-# OpenCode Go gateway, shared by the chef (ADR 0003) and the guardrail
-# (ADR 0004). `jev-1.14` is a `decision` model, so it may only be called through
-# `/systemone`; the chef stays on a chat-completions model. The session header is
-# required by the host and stable per app session.
 DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1"
 DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash"
 DEFAULT_GUARDRAIL_MODEL = "jev-1.14"
@@ -37,8 +15,6 @@ DEFAULT_KENARI_EMBEDDING_MODEL = "qwen3-embedding-0.6b"
 USER_AGENT = "project-nlp-rag/1.0"
 SESSION_HEADER = "x-opencode-session"
 
-# A comment starts at whitespace followed by `#`, the usual .env rule. A `#`
-# glued to a value is data, so an API key containing `#` is not truncated.
 _INLINE_COMMENT = re.compile(r"\s+#")
 
 
@@ -72,11 +48,6 @@ def read_env_file(path: str | Path = ENV_FILE) -> dict[str, str]:
 def load_env(
     *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
 ) -> dict[str, str]:
-    """Settings precedence: process environment, then `.env`.
-
-    Passing `env` explicitly is authoritative: the file is not merged in, so a
-    test that passes `{}` cannot accidentally pick up real credentials.
-    """
     if env is not None:
         return {key: ("" if value is None else str(value)) for key, value in env.items()}
     merged = read_env_file(env_file)
@@ -91,12 +62,6 @@ def _endpoint(base_url: str, path: str) -> str:
 
 @dataclass(frozen=True)
 class OpenCodeConfig:
-    """One OpenCode Go endpoint: base URL, key, model, and session header.
-
-    The key never appears in `repr`. The chef uses a chat-completions model and
-    the guardrail a `decision` model; nothing else about the endpoint differs.
-    """
-
     base_url: str
     api_key: str = field(repr=False)
     model: str = DEFAULT_OPENCODE_MODEL
@@ -154,13 +119,6 @@ def guardrail_config(
 
 @dataclass(frozen=True)
 class KenariEmbeddingConfig:
-    """One Kenari `/embeddings` endpoint: base URL, key, and model name.
-
-    The key never appears in `repr`. The model is a fixed-width embedding model;
-    the API ignores `dimensions`, so the client never asks for another width and
-    the schema's `vector(1024)` stays the only shape it can receive.
-    """
-
     base_url: str
     api_key: str = field(repr=False)
     model: str = DEFAULT_KENARI_EMBEDDING_MODEL
@@ -172,11 +130,6 @@ class KenariEmbeddingConfig:
 def embedding_config(
     *, env: dict[str, str] | None = None, env_file: str | Path = ENV_FILE
 ) -> KenariEmbeddingConfig:
-    """Read the Kenari embedding endpoint and model (ADR 0005).
-
-    Errors name the missing variable only: the base URL may already carry a key
-    in a query string, so no error message echoes a value from the environment.
-    """
     values = load_env(env=env, env_file=env_file)
     api_key = values.get("KENARI_API_KEY", "").strip()
     if not api_key:
