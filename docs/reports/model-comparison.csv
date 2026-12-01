@@ -1,261 +1,1347 @@
-part,model,question,fold,repeat,verdict,grounded,fabrication,latency_s,words,error
-a,deepseek-v4.1-flash,resep rendang daging sapi,,1,pass,0.9200,0.5600,4.2985,200,
-a,deepseek-v4.1-flash,resep rendang daging sapi,,2,pass,0.9400,0.6000,3.6750,187,
-a,deepseek-v4.1-flash,resep rendang daging sapi,,3,pass,0.9300,0.6300,4.4989,179,
-a,deepseek-v4.1-flash,resep ayam goreng,,1,pass,0.9500,0.6200,3.9998,169,
-a,deepseek-v4.1-flash,resep ayam goreng,,2,pass,0.9400,0.6900,3.5149,157,
-a,deepseek-v4.1-flash,resep ayam goreng,,3,pass,0.9400,0.9100,3.6798,150,
-a,deepseek-v4.1-flash,resep ikan bakar,,1,pass,0.8800,0.7300,2.4684,78,
-a,deepseek-v4.1-flash,resep ikan bakar,,2,pass,0.7700,0.6100,2.6581,78,
-a,deepseek-v4.1-flash,resep ikan bakar,,3,pass,0.8700,0.8300,4.1890,200,
-a,deepseek-v4.1-flash,resep tahu bacem,,1,pass,0.9000,0.4200,2.8485,111,
-a,deepseek-v4.1-flash,resep tahu bacem,,2,pass,0.8600,0.7200,2.9860,124,
-a,deepseek-v4.1-flash,resep tahu bacem,,3,pass,0.8300,0.5300,3.3897,117,
-a,deepseek-v4.1-flash,masak apa yang cepat,,1,pass,0.9700,0.9200,2.0566,44,
-a,deepseek-v4.1-flash,masak apa yang cepat,,2,pass,0.9700,0.9300,1.5958,44,
-a,deepseek-v4.1-flash,masak apa yang cepat,,3,pass,0.9700,0.9200,1.7388,44,
-a,glm-5.3-flash,resep rendang daging sapi,,1,pass,0.9000,0.8800,4.1973,164,
-a,glm-5.3-flash,resep rendang daging sapi,,2,pass,0.8900,0.8700,4.0768,169,
-a,glm-5.3-flash,resep rendang daging sapi,,3,pass,0.9200,0.9100,4.0579,166,
-a,glm-5.3-flash,resep ayam goreng,,1,pass,0.9300,0.8500,4.5299,150,
-a,glm-5.3-flash,resep ayam goreng,,2,pass,0.9300,0.8800,4.1977,153,
-a,glm-5.3-flash,resep ayam goreng,,3,pass,0.9400,0.9400,4.5039,151,
-a,glm-5.3-flash,resep ikan bakar,,1,pass,0.9400,0.8900,3.8406,143,
-a,glm-5.3-flash,resep ikan bakar,,2,pass,0.9400,0.9100,4.5187,144,
-a,glm-5.3-flash,resep ikan bakar,,3,pass,0.7400,0.6000,3.0626,74,
-a,glm-5.3-flash,resep tahu bacem,,1,pass,0.8700,0.9000,2.5948,97,
-a,glm-5.3-flash,resep tahu bacem,,2,pass,0.8700,0.9000,3.3628,99,
-a,glm-5.3-flash,resep tahu bacem,,3,pass,0.8300,0.8600,2.8314,97,
-a,glm-5.3-flash,masak apa yang cepat,,1,pass,0.9000,0.8300,3.5576,79,
-a,glm-5.3-flash,masak apa yang cepat,,2,pass,0.8400,0.8000,2.8735,70,
-a,glm-5.3-flash,masak apa yang cepat,,3,pass,0.9000,0.8000,3.1589,81,
-a,kimi-k3,resep rendang daging sapi,,1,pass,0.9300,0.9300,2.9192,150,
-a,kimi-k3,resep rendang daging sapi,,2,pass,0.9200,0.9300,3.7157,147,
-a,kimi-k3,resep rendang daging sapi,,3,pass,0.9300,0.9300,4.3533,150,
-a,kimi-k3,resep ayam goreng,,1,pass,0.9400,0.9400,3.8898,130,
-a,kimi-k3,resep ayam goreng,,2,pass,0.9500,0.9400,4.0886,135,
-a,kimi-k3,resep ayam goreng,,3,pass,0.9200,0.8800,3.9914,146,
-a,kimi-k3,resep ikan bakar,,1,pass,0.9200,0.7500,4.0784,145,
-a,kimi-k3,resep ikan bakar,,2,pass,0.9100,0.7400,4.4648,158,
-a,kimi-k3,resep ikan bakar,,3,pass,0.9000,0.7900,6.2097,133,
-a,kimi-k3,resep tahu bacem,,1,pass,0.8600,0.9000,6.3505,84,
-a,kimi-k3,resep tahu bacem,,2,pass,0.8300,0.8600,3.4314,102,
-a,kimi-k3,resep tahu bacem,,3,pass,0.8700,0.8900,3.1886,89,
-a,kimi-k3,masak apa yang cepat,,1,pass,0.8900,0.8700,3.3056,73,
-a,kimi-k3,masak apa yang cepat,,2,pass,0.8100,0.6000,4.7932,73,
-a,kimi-k3,masak apa yang cepat,,3,pass,0.9100,0.8500,3.6478,78,
-a,qwen3.8-flash,resep rendang daging sapi,,1,pass,0.9100,0.6600,4.1444,199,
-a,qwen3.8-flash,resep rendang daging sapi,,2,pass,0.9600,0.5500,4.1734,198,
-a,qwen3.8-flash,resep rendang daging sapi,,3,pass,0.9100,0.7000,4.9210,200,
-a,qwen3.8-flash,resep ayam goreng,,1,pass,0.8500,0.7400,4.0676,168,
-a,qwen3.8-flash,resep ayam goreng,,2,pass,0.9100,0.6800,4.2524,182,
-a,qwen3.8-flash,resep ayam goreng,,3,pass,0.8600,0.7100,4.0953,180,
-a,qwen3.8-flash,resep ikan bakar,,1,pass,0.9200,0.5400,4.5897,182,
-a,qwen3.8-flash,resep ikan bakar,,2,pass,0.8600,0.5100,4.4805,164,
-a,qwen3.8-flash,resep ikan bakar,,3,pass,0.8900,0.3800,3.8675,176,
-a,qwen3.8-flash,resep tahu bacem,,1,pass,0.7600,0.6700,3.4579,166,
-a,qwen3.8-flash,resep tahu bacem,,2,review,0.6700,0.2900,4.0122,173,
-a,qwen3.8-flash,resep tahu bacem,,3,pass,0.7500,0.6700,3.5802,171,
-a,qwen3.8-flash,masak apa yang cepat,,1,pass,0.9700,0.9100,1.4515,45,
-a,qwen3.8-flash,masak apa yang cepat,,2,pass,0.9700,0.9200,1.4072,45,
-a,qwen3.8-flash,masak apa yang cepat,,3,pass,0.9700,0.9200,2.0664,45,
-b,qwen3-embedding-0.6b,45.Lemper ayam,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Abon ikan patin,2,,hit,,,,,
-b,qwen3-embedding-0.6b,#KitaBerbagi Soup Iga dan daging Kambing kuah susu,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Asem - asem daging sapi,3,,hit,,,,,
-b,qwen3-embedding-0.6b,135. Tempe Tahu Kekinian,1,,miss,,,,,
-b,qwen3-embedding-0.6b,09. Telur rebus goreng asam pedas manis,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam kecap campur tempe,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Bakso udang (menu anak usia 2 tahun ke atas😉👌,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Asem-Asem Sayap ayam,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Asem Asem Patin,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Asem-asem kambing 🐐 #kitaberbagi,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Asem-asem buntut sapi,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Asam manis Udang tahu,5,,hit,,,,,
-b,qwen3-embedding-0.6b,61. Telur Dadar Bumbu uleG Super Spicy,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Balado Tempe & Pete,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Bakwan sayur jagung+udang,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam bakar bumbu bbq,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Asem2 Ikan Kakap Bumbu Kuning 🐟,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Bakwan Tetelan Daging Kambing Praktis,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Ati Sapi Kentang,1,,hit,,,,,
-b,qwen3-embedding-0.6b,Asem Asem Tahu Seger,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Acar Telur Ceplok Labu Siam + Wortel,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Bali Tahu Tempe,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Bakwan sayuran n udang,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam bakar rasa kriwul 😂,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Baked Dori Brocoli 'n Cheese,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Bistik Kambing / Sapi,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Bakso Sapi Keto #keto #ketopad #ketofy #ketofastosis,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Bakso tahu ceker,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam feat telur bumbu kecap,2,,hit,,,,,
-b,qwen3-embedding-0.6b,"Buncis,tempe",1,,miss,,,,,
-b,qwen3-embedding-0.6b,Balado udang ceria,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam Bakar Simple Teflon,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Balado ikan asin gabus,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Braised Lamb Shank,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Bakso Sapi Mudah & Simple,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Balado tahu tempe,1,,hit,,,,,
-b,qwen3-embedding-0.6b,Balado telor sambal ijo,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Comro Goreng isi Tempe,1,,hit,,,,,
-b,qwen3-embedding-0.6b,Bubur Udang,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam bakar teflon bumbu instant,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Balado Ikan Pari Tawar,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Chai Ji Kue,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Bakso tulang sapi,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Batagor tahu,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Balado Terong Telur Ceplok,1,,hit,,,,,
-b,qwen3-embedding-0.6b,Dadar Jagung tempe bacem simpel 😋,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Cah Buncis Udang,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam Cabe Garam,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Balado jengkol gabus asin,1,,hit,,,,,
-b,qwen3-embedding-0.6b,Garang Asem Kambing,1,,hit,,,,,
-b,qwen3-embedding-0.6b,"Baso Aci, Daging Sapi plus Cekeeer..",4,,miss,,,,,
-b,qwen3-embedding-0.6b,Bola Bola isi tahu,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Bali Telor,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Embes Embes Tempe,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Capcay Udang (no msg),3,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam dan tempe sambel mentah,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Bandeng Presto Balado,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Goreng kambing simple,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Baso sapi,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Bola Tahu Kornet Ham Goreng,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Cah Tauge Dadar Telur diet: debm/keto friendly,2,,hit,,,,,
-b,qwen3-embedding-0.6b,"Ikan asin 2T(terong, tempe)",5,,miss,,,,,
-b,qwen3-embedding-0.6b,Cumi asin udang cabe ijo simple,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam geprek ala momy kia,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Bihun tenggiri kuah kecap,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Gulai Cubadak (Gule nangka khas minang),1,,miss,,,,,
-b,qwen3-embedding-0.6b,Beef Baccon Spagetty,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Bola tahu mozarella,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Cah toge telur dadar,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Kare telur puyuh dan tempe,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Fuyung hai udang,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam Geprek Kol,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Bola-Bola Salmon,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Gulai kambing bumbu jawa enyaakkkkk......^$^,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Beef Brokoli Teriyaki,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Bola-bola tahu simple,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Camilan Omlet telur,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Kering Kentang dan tempe,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Gambas Udang Tumis,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Ayam geprek sederhana,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Bruchetta Salmon Mayo #BeraniBaking,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Gule kambing,5,,hit,,,,,
-b,qwen3-embedding-0.6b,Beef Pepperoni Pizza,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Bun tahu,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Century Egg Salad,4,,miss,,,,,
-b,qwen3-embedding-0.6b,"Kering Teri, Tempe Kacang Renyah",1,,hit,,,,,
-b,qwen3-embedding-0.6b,Honey Walnut Shrimp (udang saos madu),4,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam Geprek Super Pedas,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Bubur jagung tenggiri bumbu kuning,1,,miss,,,,,
-b,qwen3-embedding-0.6b,Gule kambing super pedes,4,,miss,,,,,
-b,qwen3-embedding-0.6b,Beef Spagetti Bolognaise,3,,miss,,,,,
-b,qwen3-embedding-0.6b,Cilok + tahu kuah bakso,3,,hit,,,,,
-b,qwen3-embedding-0.6b,Chicken Pop Corn Salted Egg,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Kol tempe hancur pedas,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Kaldu Gurih -Udang Mix,2,,miss,,,,,
-b,qwen3-embedding-0.6b,Ayam goreng bumbu kacang,4,,hit,,,,,
-b,qwen3-embedding-0.6b,Gami ikan mujair,5,,miss,,,,,
-b,qwen3-embedding-0.6b,Iga Kambing Cardamom,2,,hit,,,,,
-b,qwen3-embedding-0.6b,Beef Steak Black Pepper Sauce / Steak Sapi Saus Lada Hitam,1,,miss,,,,,
-b,bge-m3,45.Lemper ayam,1,,miss,,,,,
-b,bge-m3,Abon ikan patin,2,,hit,,,,,
-b,bge-m3,#KitaBerbagi Soup Iga dan daging Kambing kuah susu,3,,miss,,,,,
-b,bge-m3,Asem - asem daging sapi,3,,hit,,,,,
-b,bge-m3,135. Tempe Tahu Kekinian,1,,miss,,,,,
-b,bge-m3,09. Telur rebus goreng asam pedas manis,2,,miss,,,,,
-b,bge-m3,Ayam kecap campur tempe,3,,hit,,,,,
-b,bge-m3,Bakso udang (menu anak usia 2 tahun ke atas😉👌,4,,miss,,,,,
-b,bge-m3,Asem-Asem Sayap ayam,1,,hit,,,,,
-b,bge-m3,Asem Asem Patin,4,,miss,,,,,
-b,bge-m3,Asem-asem kambing 🐐 #kitaberbagi,2,,hit,,,,,
-b,bge-m3,Asem-asem buntut sapi,4,,hit,,,,,
-b,bge-m3,Asam manis Udang tahu,5,,hit,,,,,
-b,bge-m3,61. Telur Dadar Bumbu uleG Super Spicy,2,,miss,,,,,
-b,bge-m3,Balado Tempe & Pete,4,,hit,,,,,
-b,bge-m3,Bakwan sayur jagung+udang,4,,miss,,,,,
-b,bge-m3,Ayam bakar bumbu bbq,5,,hit,,,,,
-b,bge-m3,Asem2 Ikan Kakap Bumbu Kuning 🐟,3,,miss,,,,,
-b,bge-m3,Bakwan Tetelan Daging Kambing Praktis,5,,miss,,,,,
-b,bge-m3,Ati Sapi Kentang,1,,hit,,,,,
-b,bge-m3,Asem Asem Tahu Seger,5,,hit,,,,,
-b,bge-m3,Acar Telur Ceplok Labu Siam + Wortel,2,,miss,,,,,
-b,bge-m3,Bali Tahu Tempe,4,,hit,,,,,
-b,bge-m3,Bakwan sayuran n udang,2,,hit,,,,,
-b,bge-m3,Ayam bakar rasa kriwul 😂,1,,miss,,,,,
-b,bge-m3,Baked Dori Brocoli 'n Cheese,2,,miss,,,,,
-b,bge-m3,Bistik Kambing / Sapi,3,,hit,,,,,
-b,bge-m3,Bakso Sapi Keto #keto #ketopad #ketofy #ketofastosis,3,,miss,,,,,
-b,bge-m3,Bakso tahu ceker,4,,hit,,,,,
-b,bge-m3,Ayam feat telur bumbu kecap,2,,hit,,,,,
-b,bge-m3,"Buncis,tempe",1,,miss,,,,,
-b,bge-m3,Balado udang ceria,5,,hit,,,,,
-b,bge-m3,Ayam Bakar Simple Teflon,3,,hit,,,,,
-b,bge-m3,Balado ikan asin gabus,5,,hit,,,,,
-b,bge-m3,Braised Lamb Shank,5,,miss,,,,,
-b,bge-m3,Bakso Sapi Mudah & Simple,1,,hit,,,,,
-b,bge-m3,Balado tahu tempe,1,,hit,,,,,
-b,bge-m3,Balado telor sambal ijo,5,,hit,,,,,
-b,bge-m3,Comro Goreng isi Tempe,1,,hit,,,,,
-b,bge-m3,Bubur Udang,3,,hit,,,,,
-b,bge-m3,Ayam bakar teflon bumbu instant,4,,hit,,,,,
-b,bge-m3,Balado Ikan Pari Tawar,2,,hit,,,,,
-b,bge-m3,Chai Ji Kue,1,,miss,,,,,
-b,bge-m3,Bakso tulang sapi,3,,hit,,,,,
-b,bge-m3,Batagor tahu,1,,hit,,,,,
-b,bge-m3,Balado Terong Telur Ceplok,1,,hit,,,,,
-b,bge-m3,Dadar Jagung tempe bacem simpel 😋,2,,miss,,,,,
-b,bge-m3,Cah Buncis Udang,2,,hit,,,,,
-b,bge-m3,Ayam Cabe Garam,2,,hit,,,,,
-b,bge-m3,Balado jengkol gabus asin,1,,hit,,,,,
-b,bge-m3,Garang Asem Kambing,1,,hit,,,,,
-b,bge-m3,"Baso Aci, Daging Sapi plus Cekeeer..",4,,miss,,,,,
-b,bge-m3,Bola Bola isi tahu,3,,hit,,,,,
-b,bge-m3,Bali Telor,5,,hit,,,,,
-b,bge-m3,Embes Embes Tempe,2,,miss,,,,,
-b,bge-m3,Capcay Udang (no msg),3,,hit,,,,,
-b,bge-m3,Ayam dan tempe sambel mentah,4,,miss,,,,,
-b,bge-m3,Bandeng Presto Balado,3,,hit,,,,,
-b,bge-m3,Goreng kambing simple,2,,hit,,,,,
-b,bge-m3,Baso sapi,3,,hit,,,,,
-b,bge-m3,Bola Tahu Kornet Ham Goreng,3,,hit,,,,,
-b,bge-m3,Cah Tauge Dadar Telur diet: debm/keto friendly,2,,hit,,,,,
-b,bge-m3,"Ikan asin 2T(terong, tempe)",5,,miss,,,,,
-b,bge-m3,Cumi asin udang cabe ijo simple,4,,hit,,,,,
-b,bge-m3,Ayam geprek ala momy kia,1,,miss,,,,,
-b,bge-m3,Bihun tenggiri kuah kecap,5,,miss,,,,,
-b,bge-m3,Gulai Cubadak (Gule nangka khas minang),1,,miss,,,,,
-b,bge-m3,Beef Baccon Spagetty,4,,miss,,,,,
-b,bge-m3,Bola tahu mozarella,3,,hit,,,,,
-b,bge-m3,Cah toge telur dadar,5,,hit,,,,,
-b,bge-m3,Kare telur puyuh dan tempe,3,,hit,,,,,
-b,bge-m3,Fuyung hai udang,3,,hit,,,,,
-b,bge-m3,Ayam Geprek Kol,5,,hit,,,,,
-b,bge-m3,Bola-Bola Salmon,1,,miss,,,,,
-b,bge-m3,Gulai kambing bumbu jawa enyaakkkkk......^$^,5,,miss,,,,,
-b,bge-m3,Beef Brokoli Teriyaki,3,,hit,,,,,
-b,bge-m3,Bola-bola tahu simple,4,,hit,,,,,
-b,bge-m3,Camilan Omlet telur,5,,hit,,,,,
-b,bge-m3,Kering Kentang dan tempe,5,,hit,,,,,
-b,bge-m3,Gambas Udang Tumis,2,,hit,,,,,
-b,bge-m3,Ayam geprek sederhana,5,,hit,,,,,
-b,bge-m3,Bruchetta Salmon Mayo #BeraniBaking,5,,miss,,,,,
-b,bge-m3,Gule kambing,5,,hit,,,,,
-b,bge-m3,Beef Pepperoni Pizza,2,,hit,,,,,
-b,bge-m3,Bun tahu,4,,miss,,,,,
-b,bge-m3,Century Egg Salad,4,,miss,,,,,
-b,bge-m3,"Kering Teri, Tempe Kacang Renyah",1,,hit,,,,,
-b,bge-m3,Honey Walnut Shrimp (udang saos madu),4,,miss,,,,,
-b,bge-m3,Ayam Geprek Super Pedas,4,,hit,,,,,
-b,bge-m3,Bubur jagung tenggiri bumbu kuning,1,,miss,,,,,
-b,bge-m3,Gule kambing super pedes,4,,miss,,,,,
-b,bge-m3,Beef Spagetti Bolognaise,3,,miss,,,,,
-b,bge-m3,Cilok + tahu kuah bakso,3,,hit,,,,,
-b,bge-m3,Chicken Pop Corn Salted Egg,4,,hit,,,,,
-b,bge-m3,Kol tempe hancur pedas,2,,miss,,,,,
-b,bge-m3,Kaldu Gurih -Udang Mix,2,,miss,,,,,
-b,bge-m3,Ayam goreng bumbu kacang,4,,hit,,,,,
-b,bge-m3,Gami ikan mujair,5,,hit,,,,,
-b,bge-m3,Iga Kambing Cardamom,2,,hit,,,,,
-b,bge-m3,Beef Steak Black Pepper Sauce / Steak Sapi Saus Lada Hitam,1,,miss,,,,,
+part,model,question,fold,repeat,verdict,grounded,fabrication,latency_s,words,answer,error
+a,deepseek-v4.1-flash,resep rendang daging sapi,,1,pass,0.9300,0.7400,5.2977,183,"Berikut resep rendang daging sapi dari koleksi saya:
+
+**Rendang Daging Sapi**
+
+Bahan:
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+Bumbu halus:
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+Langkah:
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Catatan (estimasi umum, bukan dari teks resep): Resep ini tidak menyebutkan durasi memasak atau tingkat api secara rinci. Umumnya rendang dimasak dengan api kecil hingga kuah menyusut dan bumbu mengental.",
+a,deepseek-v4.1-flash,resep rendang daging sapi,,2,pass,0.9300,0.6500,4.3875,179,"Berikut resep rendang daging sapi dari koleksi:
+
+**Rendang Daging Sapi**
+
+Bahan:
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+Bumbu halus:
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+Langkah:
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Catatan (estimasi umum, bukan dari teks resep): Resep ini tidak menyebutkan durasi masak dan porsi. Umumnya rendang dimasak dengan api kecil hingga kuah menyusut dan daging empuk.",
+a,deepseek-v4.1-flash,resep rendang daging sapi,,3,pass,0.9100,0.7000,5.1625,200,"Berikut resep rendang daging sapi dari koleksi saya:
+
+**Rendang Daging Sapi**
+
+Bahan:
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+Bumbu halus:
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+Langkah:
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi masak dan porsi.
+
+Catatan (estimasi umum, bukan dari teks resep): rendang biasanya dimasak 1,5–3 jam dengan api kecil hingga kuah mengental dan daging empuk.
+
+Ada dua versi rendang lain di koleksi (satu memakai cabe rawit dan pala, satu memakai kelapa sangrai).…",
+a,deepseek-v4.1-flash,resep ayam goreng,,1,pass,0.9400,0.7100,5.0607,179,"Berikut resep ayam goreng dari koleksi saya:
+
+**Ayam Goreng**
+
+Bahan:
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- Bumbu: 5 siung bawang putih (geprek), 3 siung bawang merah (geprek), 1 ruas kunyit (geprek), 1/2 sdm ketumbar bubuk, 2 lembar daun salam, 1 lembar daun jeruk, 1 batang serai (geprek), secukupnya garam
+
+Langkah:
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa. Diamkan beberapa menit hingga air menyusut dan bumbu meresap. Angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+4. Panaskan wajan dan minyak goreng, goreng ayam satu persatu hingga warna menjadi kuning kecoklatan, sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi memasak, tingkat api, atau jumlah porsi.
+
+Catatan (estimasi umum, bukan dari teks resep): Merebus hingga air menyusut biasanya memerlukan sekitar 20–30 menit, dan menggoreng ayam umumnya cukup dengan api sedang hingga kuning kecoklatan.
+
+Ada juga versi Ayam Goreng Tepung dan Ayam Goreng dengan sambal di koleksi. Apakah Anda ingin resep tersebut?",
+a,deepseek-v4.1-flash,resep ayam goreng,,2,pass,0.9500,0.7700,4.8583,161,"Berikut resep ayam goreng dari koleksi saya:
+
+**Ayam Goreng**
+
+Bahan:
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- Bumbu: 5 siung bawang putih (geprek), 3 siung bawang merah (geprek), 1 ruas kunyit (geprek), 1/2 sdm ketumbar bubuk, 2 lembar daun salam, 1 lembar daun jeruk, 1 batang serai (geprek), secukupnya garam
+
+Langkah:
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa. Diamkan beberapa menit hingga air menyusut dan bumbu meresap, angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+4. Panaskan wajan dan minyak goreng, goreng ayam satu persatu hingga warna menjadi kuning kecoklatan, sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi memasak, tingkat api, atau jumlah porsi.
+
+Catatan (estimasi umum, bukan dari teks resep): Merebus hingga air menyusut biasanya memerlukan sekitar 20–30 menit, dan menggoreng ayam hingga kuning kecoklatan umumnya 5–8 menit per sisi.",
+a,deepseek-v4.1-flash,resep ayam goreng,,3,pass,0.9500,0.7400,4.7695,167,"Berikut resep ayam goreng dari koleksi saya:
+
+**Ayam Goreng**
+
+Bahan:
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- Bumbu: 5 siung bawang putih (geprek), 3 siung bawang merah (geprek), 1 ruas kunyit (geprek), 1/2 sdm ketumbar bubuk, 2 lembar daun salam, 1 lembar daun jeruk, 1 batang serai (geprek), secukupnya garam
+
+Langkah:
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa, lalu diamkan beberapa menit hingga air menyusut dan bumbu meresap. Angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+4. Panaskan wajan dan minyak goreng, goreng ayam satu persatu hingga warna menjadi kuning kecoklatan, sajikan.
+
+Catatan (estimasi umum, bukan dari teks resep): Resep ini tidak menyebutkan durasi dan tingkat api secara rinci. Umumnya menggoreng ayam memakai api sedang agar matang merata.
+
+Ada juga versi Ayam Goreng Tepung dan Ayam Goreng dengan sambal di koleksi. Ingin saya tampilkan salah satunya?",
+a,deepseek-v4.1-flash,resep ikan bakar,,1,pass,0.9300,0.8900,4.0402,135,"Berikut resep ikan bakar dari koleksi:
+
+**Ikan Kembung Bakar**
+Bahan: 4 ekor ikan kembung puring, secukupnya kecap manis. Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (opsional), secukupnya gula dan garam.
+Langkah:
+1. Bersihkan ikan lalu kerat sisinya. Kucuri dengan air jeruk nipis. Sisihkan.
+2. Tumis bumbu halus dengan minyak hingga matang. Beri gula dan garam secukupnya. Angkat.
+3. Balurkan bumbu ke seluruh ikan. Diamkan beberapa jam atau semalaman.
+4. Panaskan pan, beri sedikit mentega lalu susun ikan. Masak hingga beberapa saat lalu balikkan ikan. Olesi dengan kecap manis. Lakukan tahap ini beberapa kali hingga bumbu meresap.
+5. Sajikan dengan sambal kecap.
+
+Tersedia juga dua resep **Ikan Gurame Bakar** dengan bumbu berbeda. Apakah Anda ingin resep gurame tersebut?",
+a,deepseek-v4.1-flash,resep ikan bakar,,2,pass,0.7200,0.5000,2.7858,60,"Berikut tiga resep ikan bakar dari koleksi:
+
+1. **Ikan Kembung Bakar** — berbumbu kunyit, jahe, kemiri, dan diolesi kecap manis.
+2. **Ikan Gurame Bakar** — berbumbu ketumbar, jahe, kunyit, dengan olesan kecap manis dan mentega.
+3. **Ikan Gurame Bakar (versi kecap pedas)** — berbumbu cabe, kemiri, dan kecap manis pedas.
+
+Mana yang ingin Anda buat? Saya bisa tuliskan resep lengkapnya.",
+a,deepseek-v4.1-flash,resep ikan bakar,,3,pass,0.8500,0.7300,3.2141,70,"Berikut pilihan ikan bakar dari koleksi resep:
+
+1. **Ikan Kembung Bakar** — berbumbu halus dengan kunyit, jahe, dan kemiri, dioles kecap manis saat dibakar.
+2. **Ikan Gurame Bakar (resep 1)** — berbumbu ketumbar, cabe, jahe, dan kunyit, dengan olesan kecap manis dan mentega.
+3. **Ikan Gurame Bakar (resep 2)** — berbumbu cabe merah, kemiri, dan ketumbar, dioles kecap manis pedas.
+
+Mana yang ingin Anda buat? Saya bisa tuliskan resep lengkapnya.",
+a,deepseek-v4.1-flash,resep tahu bacem,,1,pass,0.8700,0.7300,3.4002,128,"Berikut resep Tahu Bacem:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis dan garam secukupnya
+- 2 lembar daun salam
+- Lengkuas, geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah:**
+1. Haluskan bawang merah, bawang putih, dan ketumbar.
+2. Rebus tahu dengan air hingga terendam.
+3. Masukkan bumbu halus, daun salam, lengkuas, gula merah, kecap manis, dan garam.
+4. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+5. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Resep ini tidak menyebutkan estimasi durasi masak dan porsi.
+
+Catatan (estimasi umum, bukan dari teks resep): merebus hingga air surut biasanya memerlukan sekitar 20–30 menit dengan api kecil, dan menggoreng tahu cukup 1–2 menit per sisi hingga kecoklatan.",
+a,deepseek-v4.1-flash,resep tahu bacem,,2,pass,0.9300,0.3700,3.7229,114,"Berikut resep Tahu Bacem (mengacu pada resep [2], versi paling ringkas):
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas, geprek
+
+**Bumbu halus:**
+- 4 siung bawang merah
+- 3 siung bawang putih
+- 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air hingga tahu terendam.
+2. Masukkan bumbu halus dan bumbu lainnya.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Catatan (estimasi umum, bukan dari teks resep): proses merebus hingga air surut biasanya memerlukan waktu sekitar 20–30 menit dengan api kecil, dan penggorengan akhir cukup sebentar hingga permukaan kecoklatan.",
+a,deepseek-v4.1-flash,resep tahu bacem,,3,pass,0.8700,0.4300,3.6122,108,"Berikut resep Tahu Bacem (mengacu pada resep [2], versi paling ringkas):
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas, geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air hingga tahu terendam.
+2. Masukkan bumbu halus dan bumbu lainnya.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Catatan (estimasi umum, bukan dari teks resep): proses mengungkep biasanya memerlukan sekitar 20–30 menit agar bumbu meresap, dan penggorengan akhir cukup singkat hingga permukaan kecoklatan.",
+a,deepseek-v4.1-flash,masak apa yang cepat,,1,pass,0.9700,0.9200,2.0830,44,"Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+3. Saya tidak akan menebak mana yang Anda suka.
+4. Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.",
+a,deepseek-v4.1-flash,masak apa yang cepat,,2,pass,0.9600,0.9200,2.1325,44,"Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+3. Saya tidak akan menebak mana yang Anda suka.
+4. Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.",
+a,deepseek-v4.1-flash,masak apa yang cepat,,3,pass,0.9700,0.9200,2.0001,44,"Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+3. Saya tidak akan menebak mana yang Anda suka.
+4. Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.",
+a,glm-5.3-flash,resep rendang daging sapi,,1,pass,0.9300,0.9300,5.0818,159,"Berikut resep Rendang Daging Sapi dari koleksi saya:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, beri garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat dan sajikan.
+
+Silakan bertanya jika Anda ingin variasi resep rendang lainnya.",
+a,glm-5.3-flash,resep rendang daging sapi,,2,pass,0.8900,0.9400,4.8052,155,"Berikut resep Rendang Daging Sapi:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, beri garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat dan sajikan.
+
+Silakan bertanya jika Anda ingin variasi resep lainnya.",
+a,glm-5.3-flash,resep rendang daging sapi,,3,pass,0.9200,0.9300,5.5198,150,"Berikut resep Rendang Daging Sapi:
+
+**Bahan:**
+- 250 gr daging sapi, potong/iris tipis
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sdm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, beri garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat dan sajikan.
+
+Selamat mencoba!",
+a,glm-5.3-flash,resep ayam goreng,,1,pass,0.9500,0.9300,6.9601,154,"Berikut resep Ayam Goreng dari koleksi saya:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai (geprek)
+- Secukupnya garam
+
+**Langkah:**
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa, jika kurang bisa ditambahkan sesuai selera. Diamkan beberapa menit hingga air menyusut dan bumbu meresap, lalu angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+4. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga warnanya kuning kecoklatan, sajikan.
+
+Jika Anda ingin versi lain, saya juga punya resep Ayam Goreng dengan sambal dan Ayam Goreng Tepung. Silakan tanyakan bila tertarik.",
+a,glm-5.3-flash,resep ayam goreng,,2,pass,0.9500,0.9300,6.2728,156,"Berikut resep Ayam Goreng dari koleksi saya:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai (geprek)
+- Secukupnya garam
+
+**Langkah:**
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa, jika kurang garam bisa ditambahkan sesuai selera.
+4. Diamkan beberapa menit hingga air menyusut dan bumbu meresap, angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+5. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga warnanya kuning kecoklatan.
+6. Sajikan.
+
+Jika Anda ingin versi lain, saya juga punya resep Ayam Goreng ungkep bumbu blender dan Ayam Goreng Tepung. Mau saya tampilkan?",
+a,glm-5.3-flash,resep ayam goreng,,3,pass,0.9500,0.9500,6.4898,160,"Berikut resep Ayam Goreng dari koleksi saya:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai (geprek)
+- Secukupnya garam
+
+**Langkah:**
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa; jika kurang garam bisa ditambahkan sesuai selera.
+4. Diamkan beberapa menit hingga air menyusut dan bumbu meresap, lalu angkat dan sisihkan ayam dalam wadah kosong (dinginkan).
+5. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga warnanya kuning kecoklatan.
+6. Sajikan.
+
+Jika Anda ingin variasi lain, saya juga punya resep Ayam Goreng (versi ungkep dengan sambal) dan Ayam Goreng Tepung. Mau saya tampilkan salah satunya?",
+a,glm-5.3-flash,resep ikan bakar,,1,pass,0.8100,0.6400,3.6162,77,"Berikut pilihan resep ikan bakar dari koleksi saya:
+
+1. **Ikan Kembung Bakar** – ikan kembung dibumbui bumbu halus, dimarinasi semalaman, lalu dimasak di pan dengan olesan kecap manis.
+2. **Ikan Gurame Bakar** – gurame dibakar di panggangan dengan olesan campuran bumbu halus, mentega, dan kecap manis.
+3. **Ikan Gurame Bakar (versi happy call)** – gurame dipanggang di teflon happy call dengan api kecil, diolesi kecap manis pedas.
+
+Mana yang ingin Anda buat? Saya akan tuliskan resep lengkapnya.",
+a,glm-5.3-flash,resep ikan bakar,,2,pass,0.7300,0.6500,3.6471,74,"Berikut pilihan resep ikan bakar dari koleksi saya:
+
+1. **Ikan Kembung Bakar** – ikan dibalur bumbu halus, diamkan semalaman, lalu dimasak di pan dengan olesan kecap manis.
+2. **Ikan Gurame Bakar (panggangan)** – gurame dibakar dengan olesan campuran bumbu halus, mentega, dan kecap manis.
+3. **Ikan Gurame Bakar (happy call)** – versi praktis, bumbu ditumis lalu ikan dipanggang di happy call dengan api kecil.
+
+Mana yang ingin Anda buat? Saya akan tuliskan resep lengkapnya.",
+a,glm-5.3-flash,resep ikan bakar,,3,pass,0.7800,0.6800,3.2721,75,"Berikut pilihan resep ikan bakar dari koleksi saya:
+
+1. **Ikan Kembung Bakar** – ikan dibalur bumbu halus, direndam semalaman, lalu dimasak di pan dengan olesan kecap manis.
+2. **Ikan Gurame Bakar** – gurame dibumbui bumbu halus, dibakar di panggangan dengan olesan kecap dan mentega.
+3. **Ikan Gurame Bakar (versi happy call)** – gurame dipanggang di teflon happy call dengan api kecil, diolesi kecap manis pedas.
+
+Mana yang ingin Anda buat? Saya akan tuliskan resep lengkapnya.",
+a,glm-5.3-flash,resep tahu bacem,,1,pass,0.8500,0.9300,3.6196,94,"Berikut resep Tahu Bacem:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis, secukupnya
+- Garam, secukupnya
+- 2 lembar daun salam
+- Lengkuas geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air sampai tahu terendam.
+2. Masukkan bumbu halus dan bumbu lainnya.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Selamat mencoba! Jika Anda ingin variasi lain, saya punya dua resep tahu bacem lain di koleksi.",
+a,glm-5.3-flash,resep tahu bacem,,2,pass,0.8300,0.8900,3.9379,105,"Berikut resep Tahu Bacem:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis, secukupnya
+- Garam, secukupnya
+- 2 lembar daun salam
+- Lengkuas geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air sampai tahu terendam.
+2. Masukkan bumbu halus dan bumbu lainnya (daun salam, lengkuas, gula merah, kecap manis, garam).
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Selamat mencoba! Jika Anda ingin versi lain (misalnya dengan tempe atau air kelapa), saya punya resep alternatif dari koleksi.",
+a,glm-5.3-flash,resep tahu bacem,,3,pass,0.8400,0.6800,4.2089,108,"Berikut resep Tahu Bacem dari koleksi saya:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis, secukupnya
+- Garam, secukupnya
+- 2 lembar daun salam
+- Lengkuas geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air hingga terendam.
+2. Masukkan bumbu halus dan bumbu lainnya.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Sebagai alternatif, saya juga punya dua versi lain: Tahu Bacem dengan tempe (memakai air kelapa dan gula jawa) serta versi ungkep. Apakah Anda ingin resep lengkap salah satunya?",
+a,glm-5.3-flash,masak apa yang cepat,,1,pass,0.8900,0.8400,4.1870,86,"Berikut tiga hidangan cepat dari koleksi resep yang tersedia:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — daging sapi dengan bumbu krengsengan sachet, tinggal tumis dan masak sampai merasuk.
+2. **Udang Masak Cepat Asam Manis Tanpa Kupas** — udang utuh langsung dimasak dengan saos tomat dan saos tiram, tanpa proses kupas.
+3. **Tongseng Kambing Cepat** — daging kambing yang sudah direbus, tinggal tumis bumbu dan masak dengan air sampai kuah menyusut.
+
+Ketiganya memang dirancang untuk dimasak cepat. Mana yang ingin Anda buat? Saya bisa tuliskan resep lengkapnya.",
+a,glm-5.3-flash,masak apa yang cepat,,2,pass,0.7500,0.7900,3.2763,72,"Dari koleksi resep, ada tiga hidangan yang cocok untuk masakan cepat:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — memakai bumbu sachet jadi praktis, daging tinggal dimasak sampai bumbu merasuk.
+2. **Udang Asam Manis Tanpa Kupas** — udang dimasak utuh tanpa dikupas, hanya dimasak sampai berubah warna.
+3. **Tongseng Kambing Cepat** — memakai daging kambing yang sudah direbus sebelumnya, tinggal dimasak dengan bumbu.
+
+Mana yang ingin Anda buat? Saya siap memberikan resep lengkapnya.",
+a,glm-5.3-flash,masak apa yang cepat,,3,pass,0.9100,0.7800,3.9150,84,"Dari koleksi resep, ada tiga hidangan yang cocok untuk masak cepat:
+
+1. **Krengsengan Daging Sapi Masak Cepat** — memakai bumbu sachet jadi, tinggal tumis dan masak daging yang sudah direbus empuk.
+2. **Udang Masak Cepat Asam Manis Tanpa Kupas** — udang dimasak utuh tanpa dikupas, cukup tumis bumbu lalu masukkan udang sampai berubah warna.
+3. **Tongseng Kambing Cepat** — daging kambing sudah direbus lebih dulu, tinggal tumis bumbu dan masak sebentar sampai kuah menyusut.
+
+Mana yang ingin Anda buat? Saya bisa tuliskan resep lengkapnya.",
+a,kimi-k3,resep rendang daging sapi,,1,pass,0.9400,0.5100,7.7892,180,"Berikut resep rendang daging sapi dari koleksi:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi memasak.
+
+Catatan (estimasi umum, bukan dari teks resep): rendang biasanya dimasak dengan api kecil sekitar 2–3 jam hingga daging empuk dan bumbu mengental serta berminyak.",
+a,kimi-k3,resep rendang daging sapi,,2,pass,0.8600,0.3300,6.4803,172,"Berikut resep rendang daging sapi dari koleksi:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, bumbui dengan garam, merica, dan gula pasir. Aduk rata.
+5. Kecilkan api, masak hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Catatan (estimasi umum, bukan dari teks resep): rendang biasanya dimasak dengan api kecil sekitar 2–3 jam hingga daging empuk dan bumbu mengental serta berminyak.",
+a,kimi-k3,resep rendang daging sapi,,3,pass,0.9500,0.6600,6.7654,179,"Berikut resep rendang daging sapi dari koleksi:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sm lengkuas, geprek
+- 6 buah cengkeh
+- 1 sdt garam
+- 1/2 sdt merica bubuk
+- 1/2 sdt gula pasir
+
+**Bumbu halus:**
+- 15 buah cabe merah keriting
+- 5 siung bawang putih
+- 8 buah bawang merah
+- 1 cm kunyit
+
+**Langkah:**
+1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2. Tuangkan santan kental, aduk hingga rata.
+3. Masukkan daging sapi, aduk hingga berubah warna.
+4. Tuangkan santan cair, bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.
+6. Angkat, sajikan.
+
+Resep ini tidak menyebutkan durasi memasak.
+
+Catatan (estimasi umum, bukan dari teks resep): rendang biasanya dimasak dengan api kecil sekitar 2–3 jam hingga daging empuk dan bumbu mengering serta berminyak.",
+a,kimi-k3,resep ayam goreng,,1,pass,0.9300,0.4900,7.1424,163,"Berikut resep Ayam Goreng dari koleksi:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemak)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai (geprek)
+- secukupnya garam
+
+**Langkah:**
+1. Siapkan sedikit air dalam panci, didihkan.
+2. Setelah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.
+3. Masukkan ayam, tambahkan garam, tes rasa. Bila kurang asin, tambahkan garam sesuai selera.
+4. Diamkan beberapa menit hingga air menyusut dan bumbu meresap.
+5. Angkat ayam, sisihkan dalam wadah dan dinginkan.
+6. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga kuning kecoklatan.
+7. Sajikan.
+
+Resep ini tidak menyebutkan durasi masak dan porsi.
+
+Catatan (estimasi umum, bukan dari teks resep): proses ungkep biasanya sekitar 20–30 menit, dan resep 1 ekor ayam umumnya cukup untuk 4–6 porsi.",
+a,kimi-k3,resep ayam goreng,,2,pass,0.8800,0.4400,9.2562,176,"Berikut resep Ayam Goreng dari koleksi:
+
+**Bahan:**
+- 1 kg ayam
+- Secukupnya minyak goreng
+
+**Bumbu ungkep:**
+- 1/2 bungkus jahe bubuk
+- 1/4 sendok makan ketumbar
+- 3 sendok makan garam
+- 1 bungkus kunyit bubuk
+- 1 bungkus bumbu racik ayam goreng
+- 5 siung bawang merah
+- 3 siung bawang putih
+- 1/2 bungkus royco ayam
+- 250 ml air
+
+**Bahan sambal:**
+- 3 siung bawang merah
+- 2 siung bawang putih
+- 12 cabe rawit
+- 3 cabe merah keriting
+- 1 buah tomat
+- 1/2 potong gula merah
+- 1/2 bungkus royco ayam
+- 1/2 sendok garam
+
+**Langkah:**
+1. Blender semua bumbu ungkep sampai halus.
+2. Rebus ayam bersama bumbu ungkep sampai air habis.
+3. Siapkan wajan, goreng ayam sampai kekuningan, angkat dan tiriskan.
+4. Untuk sambal: goreng semua bahan sambal sampai layu, ulek, lalu sajikan bersama ayam goreng.
+
+Catatan (estimasi umum, bukan dari teks resep): mengungkep ayam biasanya memakan waktu sekitar 20–30 menit dengan api sedang hingga air menyusut, dan menggoreng dilakukan dengan api sedang agar matang merata tanpa gosong.",
+a,kimi-k3,resep ayam goreng,,3,pass,0.9100,0.5500,8.2091,158,"Berikut resep Ayam Goreng dari koleksi:
+
+**Bahan:**
+- 1 kg ayam
+- Secukupnya minyak goreng
+- Bumbu ungkep: 1/2 bungkus jahe bubuk, 1/4 sendok makan ketumbar, 3 sendok makan garam, 1 bungkus kunyit bubuk, 1 bungkus bumbu racik ayam goreng, 5 siung bawang merah, 3 siung bawang putih, 1/2 bungkus royco ayam, 250 ml air
+- Bahan sambal: 3 siung bawang merah, 2 siung bawang putih, 12 cabe rawit, 3 cabe merah keriting, 1 buah tomat, 1/2 potong gula merah, 1/2 bungkus royco ayam, 1/2 sendok garam
+
+**Langkah:**
+1. Blender bumbu ungkep sampai halus.
+2. Rebus ayam dan bumbu sampai air habis.
+3. Siapkan wajan, goreng ayam sampai kekuningan, angkat dan tiriskan.
+4. Untuk sambal: goreng semua bahan sambal sampai layu, ulek, dan sajikan bersama ayam.
+
+Resep ini tidak menyebutkan durasi dan tingkat api.
+
+Catatan (estimasi umum, bukan dari teks resep): mengungkep biasanya 20–30 menit dengan api sedang, dan menggoreng sekitar 10–15 menit dengan api sedang hingga kekuningan.",
+a,kimi-k3,resep ikan bakar,,1,pass,0.9200,0.8700,6.0238,134,"Berikut resep **Ikan Kembung Bakar** dari koleksi:
+
+**Bahan:**
+- 4 ekor ikan kembung puring
+- Kecap manis secukupnya
+- Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (optional), gula dan garam secukupnya
+
+**Langkah:**
+1. Bersihkan ikan, kerat sisinya, kucuri air jeruk nipis. Sisihkan.
+2. Tumis bumbu halus dengan minyak hingga matang, beri gula dan garam. Angkat.
+3. Balurkan bumbu ke seluruh ikan, diamkan beberapa jam atau semalaman.
+4. Panaskan pan, beri sedikit mentega, susun ikan. Masak beberapa saat lalu balik, olesi kecap manis. Ulangi hingga bumbu meresap.
+5. Sajikan dengan sambal kecap.
+
+Alternatif lain di koleksi: **Ikan Gurame Bakar** (bumbu ketumbar, dibakar di panggangan) atau versi happy call dengan kecap manis pedas. Mau resep lengkap salah satunya?",
+a,kimi-k3,resep ikan bakar,,2,pass,0.9100,0.8500,6.1537,141,"Berikut resep **Ikan Kembung Bakar** dari koleksi:
+
+**Bahan:**
+- 4 ekor ikan kembung puring
+- Kecap manis secukupnya
+- Air jeruk nipis
+- Gula dan garam secukupnya
+
+**Bumbu halus:**
+- 10 siung bawang merah
+- 7 siung bawang putih
+- 2 butir kemiri
+- 2 ruas kunyit
+- 1 ruas jahe
+- Cabe merah secukupnya (sesuai selera)
+- 1 sdt ketumbar (optional)
+
+**Langkah:**
+1. Bersihkan ikan, kerat kedua sisinya, kucuri air jeruk nipis, sisihkan.
+2. Tumis bumbu halus dengan minyak hingga matang, beri gula dan garam secukupnya, angkat.
+3. Balurkan bumbu ke seluruh ikan, diamkan beberapa jam atau semalaman.
+4. Panaskan pan, beri sedikit mentega, susun ikan. Masak beberapa saat lalu balik, olesi kecap manis. Ulangi beberapa kali hingga bumbu meresap.
+5. Sajikan dengan sambal kecap.
+
+Jika Anda ingin alternatif, ada juga **Ikan Gurame Bakar** dengan bumbu serupa. Mau saya tampilkan?",
+a,kimi-k3,resep ikan bakar,,3,pass,0.9300,0.8700,6.2377,118,"Berikut resep **Ikan Kembung Bakar** dari koleksi:
+
+**Bahan:**
+- 4 ekor ikan kembung puring
+- Kecap manis secukupnya
+- Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (optional), gula dan garam secukupnya
+
+**Langkah:**
+1. Bersihkan ikan, kerat sisinya, kucuri air jeruk nipis. Sisihkan.
+2. Tumis bumbu halus hingga matang, beri gula dan garam. Angkat.
+3. Balurkan bumbu ke seluruh ikan, diamkan beberapa jam atau semalaman.
+4. Panaskan pan, beri sedikit mentega, susun ikan. Masak beberapa saat, balik, olesi kecap manis. Ulangi hingga bumbu meresap.
+5. Sajikan dengan sambal kecap.
+
+Jika Anda lebih suka **ikan gurame bakar**, saya bisa berikan resepnya juga.",
+a,kimi-k3,resep tahu bacem,,1,pass,0.8700,0.9100,4.3163,98,"Berikut resep tahu bacem dari koleksi:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas geprek
+
+**Bumbu halus:**
+- 4 siung bawang merah
+- 3 siung bawang putih
+- 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air hingga tahu terendam.
+2. Masukkan bumbu halus, gula merah, kecap manis, garam, daun salam, dan lengkuas.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Resep ini tidak menyebutkan takaran pasti untuk kecap manis, garam, dan lengkuas.",
+a,kimi-k3,resep tahu bacem,,2,pass,0.8400,0.8000,4.9037,105,"Berikut resep Tahu Bacem dari koleksi:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas geprek
+
+**Bumbu halus:**
+- 4 siung bawang merah
+- 3 siung bawang putih
+- 1 sdm ketumbar
+
+**Langkah:**
+1. Rebus tahu dengan air hingga tahu terendam.
+2. Masukkan bumbu halus, gula merah, kecap manis, garam, daun salam, dan lengkuas.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Ada juga versi lain di koleksi yang menambahkan tempe dan air kelapa untuk rasa lebih gurih. Mau saya tampilkan?",
+a,kimi-k3,resep tahu bacem,,3,pass,0.8900,0.9300,4.0564,90,"Berikut resep tahu bacem dari koleksi saya.
+
+Bahan:
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas geprek
+
+Bumbu halus:
+- 4 siung bawang merah
+- 3 siung bawang putih
+- 1 sdm ketumbar
+
+Langkah:
+1. Rebus tahu dengan air sampai tahu terendam.
+2. Masukkan bumbu halus, gula merah, kecap manis, garam, daun salam, dan lengkuas.
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu.
+5. Goreng tahu sampai kecoklatan, lalu sajikan.",
+a,kimi-k3,masak apa yang cepat,,1,pass,0.9000,0.8900,3.8573,54,"Berikut tiga pilihan masak cepat dari koleksi:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — daging sudah direbus empuk, tinggal tumis bumbu.
+2. **Udang Masak Cepat Asam Manis tanpa Kupas** — udang dimasak sebentar hingga berubah warna.
+3. **Tongseng Kambing Cepat** — daging kambing rebus diiris tipis, bumbu cepat meresap.
+
+Mana yang ingin Anda buat?",
+a,kimi-k3,masak apa yang cepat,,2,pass,0.8900,0.7100,4.2433,71,"Berikut tiga pilihan masak cepat dari koleksi:
+
+1. **Udang Masak Cepat Asam Manis tanpa Kupas** — udang dimasak utuh tanpa kupas, hanya ditumis dengan mentega, bawang, dan saus.
+2. **Krengsegan Daging Sapi Masak Cepat** — memakai bumbu krengsengan instan dan daging yang sudah direbus empuk.
+3. **Tongseng Kambing Cepat** — daging kambing sudah direbus dan diiris tipis, tinggal ditumis dengan bumbu.
+
+Mana yang ingin Anda buat? Saya bisa berikan resep lengkapnya.",
+a,kimi-k3,masak apa yang cepat,,3,pass,0.8400,0.7000,4.0547,80,"Saya punya tiga pilihan masak cepat dari koleksi:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — daging sapi yang sudah direbus ditumis dengan bumbu krengsengan instan, tomat panggang, dan cabe rawit.
+2. **Udang Masak Cepat Asam Manis Tanpa Kupas** — udang utuh dimasak sebentar dalam saus tomat-saos tiram, praktis tanpa kupas.
+3. **Tongseng Kambing Cepat** — daging kambing rebus iris tipis dimasak dengan bumbu halus dan kecap manis hingga kuah menyusut.
+
+Mana yang ingin Anda buat? Saya akan berikan resep lengkapnya.",
+a,qwen3.8-flash,resep rendang daging sapi,,1,pass,0.8900,0.4700,4.2007,200,"Saya akan menyajikan resep Rendang Daging Sapi dari konteks yang tersedia. Berikut adalah versi dengan takaran 250 gr daging sapi:
+
+**Bahan:**
+*   250 gr daging sapi, potong-potong
+*   150 ml santan kental
+*   300 ml santan cair
+*   2 sdm minyak goreng
+*   2 lembar daun salam
+*   1 lembar daun jeruk
+*   1 batang serai, geprek
+*   2 cm lengkuas, geprek
+*   6 buah cengkeh
+*   1 sdt garam
+*   1/2 sdt merica bubuk
+*   1/2 sdt gula pasir
+
+**Bumbu Halus:**
+*   15 buah cabe merah keriting
+*   5 siung bawang putih
+*   8 buah bawang merah
+*   1 cm kunyit
+
+**Langkah Memasak:**
+1.  Panaskan minyak goreng, tumis bumbu halus bersama daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.
+2.  Tuangkan santan kental ke dalam wajan, aduk hingga rata.
+3.  Masukkan daging sapi, aduk hingga berubah warna.
+4.  Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.
+5.  Kecilkan api, masak hingga air surut sambil sesekali diaduk agar tidak gosong.
+6.  Angkat dan sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api spesifik selain ""kecilkan api"".
+
+Catatan (estimasi umum, bukan dari teks resep): Proses pengeringan santan biasanya memakan waktu 1-2 jam…",
+a,qwen3.8-flash,resep rendang daging sapi,,2,pass,0.9400,0.5400,3.8891,195,"Saya menemukan tiga varian resep rendang daging sapi dalam koleksi. Berikut adalah resep dari sumber pertama yang menggunakan santan instan:
+
+**Bahan:**
+*   250 gr daging sapi (iris tipis)
+*   1 bks santan instan
+*   1 bt serai, 2 lbr daun salam, 2 lbr daun jeruk
+*   **Bumbu halus:** 10 biji cabe rawit merah, 6 siung bawang merah, 3 siung bawang putih, 2 cm kunyit, 2 cm jahe, 2 cm lengkuas, 2 biji pala, sedikit kayu manis dan jintan, 1/2 sdt lada bubuk, 1/2 sdt ketumbar, 2 butir kemiri sangrai, garam, gula, penyedap rasa secukupnya.
+
+**Langkah:**
+1. Tumis bumbu halus bersama serai, daun salam, dan daun jeruk hingga harum.
+2. Tuang air secukupnya untuk ungkep, masukkan daging sapi yang sudah diiris tipis.
+3. Setelah mendidih, masukkan santan sambil terus diaduk agar tidak pecah.
+4. Beri gula, garam, dan penyedap, lalu tes rasa.
+5. Masak sambil diaduk hingga daging empuk dan kuah mengental.
+6. Angkat dan sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik.
+
+Catatan (estimasi umum, bukan dari teks resep): Proses memasak rendang biasanya membutuhkan waktu 1-2 jam dengan api kecil-sedang agar bumbu meresap sempurna dan daging menjadi empuk tanpa gosong.",
+a,qwen3.8-flash,resep rendang daging sapi,,3,pass,0.9200,0.6800,4.7878,196,"Saya menemukan tiga varian resep rendang daging sapi dalam koleksi. Berikut adalah resep dari sumber pertama yang menggunakan santan instan:
+
+**Bahan:**
+*   250 gr daging sapi (iris tipis)
+*   1 bks santan instan
+*   1 bt serai, 2 lbr daun salam, 2 lbr daun jeruk
+*   **Bumbu halus:** 10 biji cabe rawit merah, 6 siung bawang merah, 3 siung bawang putih, 2 cm kunyit, 2 cm jahe, 2 cm lengkuas, 2 biji pala, sedikit kayu manis dan jintan, 1/2 sdt lada bubuk, 1/2 sdt ketumbar, 2 butir kemiri sangrai, garam, gula, penyedap rasa secukupnya.
+
+**Langkah Memasak:**
+1.  Tumis bumbu halus bersama serai, daun salam, dan daun jeruk hingga harum.
+2.  Tuang air secukupnya untuk ungkep, lalu masukkan irisan daging sapi.
+3.  Setelah mendidih, tuangkan santan instan sambil terus diaduk agar tidak pecah.
+4.  Masukkan gula, garam, dan penyedap rasa, kemudian tes rasa.
+5.  Masak sambil diaduk hingga daging empuk dan kuah mengental.
+6.  Angkat dan sajikan.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik.
+
+Catatan (estimasi umum, bukan dari teks resep): Proses memasak rendang biasanya membutuhkan waktu 1-2 jam dengan api kecil-sedang agar bumbu meresap sempurna dan daging menjadi empuk tanpa gosong.",
+a,qwen3.8-flash,resep ayam goreng,,1,pass,0.7500,0.5300,4.6677,176,"Saya menemukan tiga varian resep ayam goreng dalam koleksi. Berikut ringkasannya:
+
+1. **Ayam Goreng Bumbu Ungkep**: Menggunakan bumbu racik instan, kunyit bubuk, jahe, dan bawang yang diblender halus lalu direbus bersama ayam hingga air habis sebelum digoreng. Disajikan dengan sambal tomat cabai rawit.
+2. **Ayam Goreng Rempah Segar**: Memakai bahan segar seperti kunyit geprek, daun salam, daun jeruk, serai, serta bawang merah dan putih yang digeprek. Ayam direbus sebentar untuk mengurangi lemak, lalu diungkep dengan bumbu hingga meresap sebelum digoreng kuning kecoklatan.
+3. **Ayam Goreng Tepung Kriuk**: Fokus pada paha ayam yang dimarinasi dengan bawang putih halus, garam, lada, dan kaldu bubuk, kemudian didinginkan di kulkas. Pelapisnya adalah campuran tepung terigu dan maizena dengan celupan telur, menghasilkan tekstur keriting dan kriuk saat digoreng dengan api kecil.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik untuk semua langkah (kecuali poin 3).
+
+Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30 menit hingga air menyusut, sementara penggorengan membutuhkan minyak panas sedang hingga ayam matang merata.
+
+Mana yang ingin Anda buat?",
+a,qwen3.8-flash,resep ayam goreng,,2,pass,0.8700,0.7300,3.9952,157,"Saya menemukan tiga variasi resep ayam goreng dalam koleksi. Berikut ringkasannya:
+
+1. **Ayam Goreng Bumbu Ungkep**
+   Bahan utama: 1 kg ayam, bumbu racik, kunyit/jahe bubuk, bawang merah/putih, ketumbar, garam, air.
+   Langkah: Blender bumbu ungkep halus, rebus ayam dengan bumbu hingga air habis, goreng hingga kekuningan. Sajikan dengan sambal (bawang, cabe, tomat, gula merah) yang digoreng lalu diulek.
+
+2. **Ayam Goreng Rempah Segar**
+   Bahan utama: 1 ekor ayam, bawang putih/merah geprek, kunyit geprek, daun salam, daun jeruk, serai, ketumbar bubuk, garam.
+   Langkah: Didihkan air, masukkan semua bumbu dan ayam. Tambahkan garam, masak hingga air menyusut dan bumbu meresap. Angkat, dinginkan, lalu goreng hingga kuning kecoklatan.
+
+3. **Ayam Goreng Tepung**
+   Bahan utama: 5 potong paha ayam, bawang putih halus, telur, tepung terigu, maizena, garam, lada.
+   Langkah: Tusuk-tusuk daging, lumuri bumbu, simpan di kulkas. Celupkan ke telur, gulingkan ke campuran tepung sambil dicubit agar keriting. Goreng dengan api kecil hingga matang merata.
+
+Resep mana yang ingin Anda buat secara lengkap?",
+a,qwen3.8-flash,resep ayam goreng,,3,review,0.6700,0.3200,3.4185,128,"Saya menemukan tiga variasi ayam goreng dalam koleksi. Berikut ringkasannya:
+
+1. **Ayam Goreng Bumbu Ungkep**: Menggunakan bumbu racik, kunyit, dan jahe bubuk. Disajikan dengan sambal tomat dan cabe rawit yang diulek setelah digoreng layu.
+2. **Ayam Goreng Rempah Segar**: Memakai bawang putih, merah, kunyit geprek, daun salam, jeruk, dan serai. Ayam direbus hingga air menyusut sebelum digoreng kuning kecoklatan.
+3. **Ayam Goreng Tepung Kriuk**: Paha ayam dimarinasi dengan bawang putih halus, lalu dilapisi campuran terigu dan maizena serta telur untuk tekstur keriting dan renyah.
+
+Resep ini tidak menyebutkan mana yang paling sesuai untuk Anda. Silakan pilih salah satu dari ketiga opsi di atas, atau beri tahu preferensi Anda (misalnya ingin yang pedas, gurih rempah, atau krispi) agar saya dapat memberikan langkah memasak lengkap beserta takaran bahan secara detail.",
+a,qwen3.8-flash,resep ikan bakar,,1,pass,0.8800,0.4700,3.8760,179,"Berikut adalah resep **Ikan Kembung Bakar** dari koleksi yang tersedia:
+
+**Bahan:**
+*   4 ekor ikan kembung puring
+*   Kecap manis secukupnya
+*   Air jeruk nipis
+*   Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (opsional), gula dan garam secukupnya.
+*   Sedikit mentega untuk memanggang.
+
+**Langkah Memasak:**
+1.  Bersihkan ikan lalu kerat sisi-sisinya. Kucuri dengan air jeruk nipis, sisihkan.
+2.  Tumis bumbu halus dengan minyak hingga matang. Beri gula dan garam secukupnya, angkat.
+3.  Balurkan bumbu ke seluruh permukaan ikan. Diamkan beberapa jam atau semalaman agar meresap.
+4.  Panaskan pan, beri sedikit mentega, lalu susun ikan. Masak hingga beberapa saat, balikkan ikan, dan olesi dengan kecap manis. Ulangi tahap ini beberapa kali hingga bumbu meresap sempurna.
+5.  Sajikan dengan sambal kecap.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik.
+
+Catatan (estimasi umum, bukan dari teks resep): Biasanya proses pemanggangan di atas wajan datar membutuhkan waktu sekitar 10-15 menit per sisi dengan api sedang agar ikan matang merata tanpa gosong.",
+a,qwen3.8-flash,resep ikan bakar,,2,pass,0.8500,0.7600,3.9589,148,"Saya menemukan tiga resep ikan bakar dalam koleksi saya. Berikut adalah pilihan yang tersedia:
+
+1. **Ikan Kembung Bakar**: Menggunakan 4 ekor ikan kembung puring dengan bumbu halus bawang merah, putih, kemiri, kunyit, jahe, dan cabe. Prosesnya melibatkan penumisan bumbu lalu marinasi semalaman sebelum dibakar di pan dengan mentega dan kecap manis.
+2. **Ikan Gurame Bakar (Versi 1)**: Memakai 1 ekor gurame (~1 kg). Bumbu halus terdiri dari ketumbar, bawang, cabe, jahe, dan kunyit. Ikan dimarinasi 30-45 menit, lalu dibakar di panggangan dengan olesan campuran bumbu sisa, mentega, dan kecap manis.
+3. **Ikan Gurame Bakar (Versi 2)**: Menggunakan 1 kg gurame. Bumbu ditumis hingga harum, kemudian ikan dipanggang dalam *happy call* dengan api kecil. Olesan menggunakan kecap manis pedas saat hampir matang.
+
+Resep ini tidak menyebutkan mana yang paling populer atau mudah. Silakan pilih salah satu judul di atas untuk mendapatkan daftar bahan lengkap dan langkah memasak secara detail.",
+a,qwen3.8-flash,resep ikan bakar,,3,pass,0.8800,0.7000,3.2984,117,"Saya menemukan tiga resep ikan bakar dalam koleksi saya. Berikut adalah pilihan yang tersedia:
+
+1. **Ikan Kembung Bakar**: Menggunakan bumbu tumis (bawang, kemiri, kunyit) yang dibalurkan dan didiamkan semalaman sebelum dipanggang di pan dengan mentega dan kecap manis.
+2. **Ikan Gurame Bakar (Versi 1)**: Bumbu halus dilumuri langsung pada ikan gurame utuh, lalu dibakar di panggangan dengan olesan campuran bumbu sisa, mentega, dan kecap manis.
+3. **Ikan Gurame Bakar (Versi 2)**: Memasak ikan gurame dalam *happy call* bersama bumbu tumis, kemudian diolesi kecap manis pedas saat hampir matang.
+
+Resep ini tidak menyebutkan mana yang paling populer atau mudah. Silakan pilih salah satu judul di atas, dan saya akan memberikan daftar bahan serta langkah memasak lengkapnya untuk Anda.",
+a,qwen3.8-flash,resep tahu bacem,,1,pass,0.9200,0.4300,3.6074,138,"Saya menemukan tiga varian Tahu Bacem dalam koleksi. Berikut ringkasan bahan dan langkah dari resep [2] yang paling sederhana:
+
+**Bahan:**
+*   10 buah tahu putih
+*   1 keping gula merah, Kecap manis, Garam
+*   2 lembar Daun salam, Lengkuas geprek
+*   Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langkah Memasak:**
+1. Rebus tahu dengan air hingga terendam.
+2. Masukkan bumbu halus dan bumbu lainnya (gula merah, kecap, garam, daun salam, lengkuas).
+3. Rebus dengan api kecil sampai air surut dan bumbu meresap.
+4. Tiriskan tahu, lalu goreng sampai kecoklatan.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik selain ""api kecil"".
+
+Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30 menit hingga air habis, dan penggorengan sekitar 5-7 menit per sisi hingga berwarna cokelat merata.",
+a,qwen3.8-flash,resep tahu bacem,,2,pass,0.7600,0.6300,4.3329,200,"Berikut adalah resep Tahu Bacem berdasarkan konteks yang tersedia:
+
+**Bahan:**
+*   10 buah tahu kulit (atau tahu putih)
+*   1/2 bungkus tempe (opsional, sesuai resep [1])
+*   3 lembar daun salam
+*   1 ruas lengkuas, geprek
+*   100 ml air kelapa
+*   1/4 kg gula jawa (atau 1 keping gula merah)
+*   500 ml air
+*   Kecap manis dan garam secukupnya
+*   **Bumbu halus:** 8 siung bawang merah, 3 siung bawang putih, 4 butir kemiri, 1 sdm ketumbar bubuk.
+
+**Langkah Memasak:**
+1.  Haluskan bumbu halus, lalu tumis hingga wangi.
+2.  Masukkan tahu (dan tempe jika menggunakan), aduk rata dengan bumbu tumis.
+3.  Tambahkan air kelapa, air putih, daun salam, dan lengkuas. Aduk hingga tercampur rata.
+4.  Masukkan gula jawa, garam, dan kecap manis secukupnya. Aduk dan tes rasa.
+5.  Rebus hingga air menyusut. Sesekali aduk agar bumbu merata meresap ke dalam tahu.
+6.  Setelah matang, angkat dan tiriskan.
+7.  Anda bisa langsung menikmatinya atau menggorengnya sebentar dengan sedikit minyak hingga kecoklatan untuk hasil lebih garing.
+
+Resep ini tidak menyebutkan estimasi durasi masak spesifik maupun tingkat api secara eksplisit pada langkah tertentu selain ""api kecil"" pada variasi lain.
+
+Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30…",
+a,qwen3.8-flash,resep tahu bacem,,3,pass,0.7500,0.5400,4.2493,194,"Berikut adalah resep Tahu Bacem berdasarkan konteks yang tersedia:
+
+**Bahan:**
+*   10 buah tahu kulit (atau tahu putih)
+*   1/2 bungkus tempe (opsional, sesuai resep [1])
+*   3 lembar daun salam
+*   1 ruas lengkuas, geprek
+*   100 ml air kelapa
+*   1/4 kg gula jawa (atau 1 keping gula merah)
+*   500 ml air
+*   Kecap manis dan garam secukupnya
+*   **Bumbu halus:** 8 siung bawang merah, 3-4 siung bawang putih, 4 butir kemiri, 1 sdm ketumbar bubuk.
+
+**Langkah Memasak:**
+1. Haluskan bumbu halus, lalu tumis hingga wangi.
+2. Masukkan tahu (dan tempe jika menggunakan), aduk rata.
+3. Tambahkan air kelapa, air putih, daun salam, dan lengkuas. Aduk hingga tercampur rata.
+4. Masukkan gula jawa, garam, dan kecap manis secukupnya. Tes rasa.
+5. Rebus atau ungkep hingga air menyusut habis dan bumbu meresap. Sesekali aduk agar merata.
+6. Angkat dan tiriskan. Anda bisa langsung menikmatinya atau menggorengnya sebentar dengan sedikit minyak hingga kecoklatan.
+
+Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik.
+
+Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30 menit hingga air surut, menggunakan api sedang cenderung kecil agar bumbu meresap sempurna tanpa gosong.",
+a,qwen3.8-flash,masak apa yang cepat,,1,pass,0.9700,0.9300,2.1885,41,"Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+Saya tidak akan menebak mana yang Anda suka.
+Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.",
+a,qwen3.8-flash,masak apa yang cepat,,2,pass,0.8800,0.7700,3.4011,85,"Saya dapat membantu Anda memilih resep yang cepat. Berikut adalah tiga hidangan dari koleksi yang sesuai dengan kriteria ""masak cepat"":
+
+1. **Krengsegan Daging Sapi Masak Cepat**: Menggunakan bumbu instan sachet dan daging yang sudah direbus empuk, sehingga proses memasak sangat singkat.
+2. **Udang masak cepat ASAM MANIS tanpa kupas**: Udang utuh tidak perlu dikupas, dan dimasak sebentar hingga berubah warna saja.
+3. **Tongseng kambing cepat**: Memakai daging kambing yang sudah direbus sebelumnya, tinggal ditumis dengan bumbu halus dan kuah.
+
+Resep mana yang ingin Anda buat?",
+a,qwen3.8-flash,masak apa yang cepat,,3,pass,0.9100,0.7100,6.1277,132,"Berikut adalah tiga hidangan cepat dari koleksi resep yang tersedia:
+
+1. **Krengsegan Daging Sapi Masak Cepat**: Menggunakan bumbu instan sachet dan daging yang sudah direbus empuk, sehingga proses memasak sangat singkat.
+2. **Udang masak cepat ASAM MANIS tanpa kupas**: Udang utuh dimasak sebentar hingga berubah warna, menggunakan bahan-bahan sederhana seperti saus tomat dan tiram.
+3. **Tongseng kambing cepat**: Memakai daging kambing yang sudah direbus sebelumnya dan diiris tipis, mempercepat waktu penyerapan bumbu saat ditumis dan direbus kembali.
+
+Resep ini tidak menyebutkan estimasi durasi masak spesifik untuk masing-masing hidangan.
+
+Catatan (estimasi umum, bukan dari teks resep): Hidangan dengan bahan utama yang sudah diproses awal (seperti daging rebus) atau protein lunak (udang) biasanya membutuhkan waktu 15–30 menit saja karena fokus utamanya adalah penyatuan rasa bumbu, bukan melunakkan bahan mentah.
+
+Mana yang ingin Anda buat?",
+b,qwen3-embedding-0.6b,45.Lemper ayam,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Abon ikan patin,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,#KitaBerbagi Soup Iga dan daging Kambing kuah susu,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Asem - asem daging sapi,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,135. Tempe Tahu Kekinian,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,09. Telur rebus goreng asam pedas manis,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam kecap campur tempe,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bakso udang (menu anak usia 2 tahun ke atas😉👌,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Asem-Asem Sayap ayam,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Asem Asem Patin,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Asem-asem kambing 🐐 #kitaberbagi,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Asem-asem buntut sapi,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Asam manis Udang tahu,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,61. Telur Dadar Bumbu uleG Super Spicy,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Balado Tempe & Pete,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bakwan sayur jagung+udang,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam bakar bumbu bbq,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Asem2 Ikan Kakap Bumbu Kuning 🐟,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bakwan Tetelan Daging Kambing Praktis,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ati Sapi Kentang,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Asem Asem Tahu Seger,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Acar Telur Ceplok Labu Siam + Wortel,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bali Tahu Tempe,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bakwan sayuran n udang,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam bakar rasa kriwul 😂,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Baked Dori Brocoli 'n Cheese,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bistik Kambing / Sapi,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bakso Sapi Keto #keto #ketopad #ketofy #ketofastosis,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bakso tahu ceker,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam feat telur bumbu kecap,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,"Buncis,tempe",1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Balado udang ceria,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam Bakar Simple Teflon,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Balado ikan asin gabus,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Braised Lamb Shank,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bakso Sapi Mudah & Simple,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Balado tahu tempe,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Balado telor sambal ijo,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Comro Goreng isi Tempe,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bubur Udang,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam bakar teflon bumbu instant,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Balado Ikan Pari Tawar,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Chai Ji Kue,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bakso tulang sapi,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Batagor tahu,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Balado Terong Telur Ceplok,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Dadar Jagung tempe bacem simpel 😋,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Cah Buncis Udang,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam Cabe Garam,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Balado jengkol gabus asin,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Garang Asem Kambing,1,,hit,,,,,,
+b,qwen3-embedding-0.6b,"Baso Aci, Daging Sapi plus Cekeeer..",4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bola Bola isi tahu,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bali Telor,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Embes Embes Tempe,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Capcay Udang (no msg),3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam dan tempe sambel mentah,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bandeng Presto Balado,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Goreng kambing simple,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Baso sapi,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bola Tahu Kornet Ham Goreng,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Cah Tauge Dadar Telur diet: debm/keto friendly,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,"Ikan asin 2T(terong, tempe)",5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Cumi asin udang cabe ijo simple,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam geprek ala momy kia,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bihun tenggiri kuah kecap,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Gulai Cubadak (Gule nangka khas minang),1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Beef Baccon Spagetty,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Bola tahu mozarella,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Cah toge telur dadar,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Kare telur puyuh dan tempe,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Fuyung hai udang,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam Geprek Kol,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bola-Bola Salmon,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Gulai kambing bumbu jawa enyaakkkkk......^$^,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Beef Brokoli Teriyaki,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bola-bola tahu simple,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Camilan Omlet telur,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Kering Kentang dan tempe,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Gambas Udang Tumis,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Ayam geprek sederhana,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bruchetta Salmon Mayo #BeraniBaking,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Gule kambing,5,,hit,,,,,,
+b,qwen3-embedding-0.6b,Beef Pepperoni Pizza,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bun tahu,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Century Egg Salad,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,"Kering Teri, Tempe Kacang Renyah",1,,hit,,,,,,
+b,qwen3-embedding-0.6b,Honey Walnut Shrimp (udang saos madu),4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam Geprek Super Pedas,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Bubur jagung tenggiri bumbu kuning,1,,miss,,,,,,
+b,qwen3-embedding-0.6b,Gule kambing super pedes,4,,miss,,,,,,
+b,qwen3-embedding-0.6b,Beef Spagetti Bolognaise,3,,miss,,,,,,
+b,qwen3-embedding-0.6b,Cilok + tahu kuah bakso,3,,hit,,,,,,
+b,qwen3-embedding-0.6b,Chicken Pop Corn Salted Egg,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Kol tempe hancur pedas,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Kaldu Gurih -Udang Mix,2,,miss,,,,,,
+b,qwen3-embedding-0.6b,Ayam goreng bumbu kacang,4,,hit,,,,,,
+b,qwen3-embedding-0.6b,Gami ikan mujair,5,,miss,,,,,,
+b,qwen3-embedding-0.6b,Iga Kambing Cardamom,2,,hit,,,,,,
+b,qwen3-embedding-0.6b,Beef Steak Black Pepper Sauce / Steak Sapi Saus Lada Hitam,1,,miss,,,,,,
+b,bge-m3,45.Lemper ayam,1,,miss,,,,,,
+b,bge-m3,Abon ikan patin,2,,hit,,,,,,
+b,bge-m3,#KitaBerbagi Soup Iga dan daging Kambing kuah susu,3,,miss,,,,,,
+b,bge-m3,Asem - asem daging sapi,3,,hit,,,,,,
+b,bge-m3,135. Tempe Tahu Kekinian,1,,miss,,,,,,
+b,bge-m3,09. Telur rebus goreng asam pedas manis,2,,miss,,,,,,
+b,bge-m3,Ayam kecap campur tempe,3,,hit,,,,,,
+b,bge-m3,Bakso udang (menu anak usia 2 tahun ke atas😉👌,4,,miss,,,,,,
+b,bge-m3,Asem-Asem Sayap ayam,1,,hit,,,,,,
+b,bge-m3,Asem Asem Patin,4,,miss,,,,,,
+b,bge-m3,Asem-asem kambing 🐐 #kitaberbagi,2,,hit,,,,,,
+b,bge-m3,Asem-asem buntut sapi,4,,hit,,,,,,
+b,bge-m3,Asam manis Udang tahu,5,,hit,,,,,,
+b,bge-m3,61. Telur Dadar Bumbu uleG Super Spicy,2,,miss,,,,,,
+b,bge-m3,Balado Tempe & Pete,4,,hit,,,,,,
+b,bge-m3,Bakwan sayur jagung+udang,4,,miss,,,,,,
+b,bge-m3,Ayam bakar bumbu bbq,5,,hit,,,,,,
+b,bge-m3,Asem2 Ikan Kakap Bumbu Kuning 🐟,3,,miss,,,,,,
+b,bge-m3,Bakwan Tetelan Daging Kambing Praktis,5,,miss,,,,,,
+b,bge-m3,Ati Sapi Kentang,1,,hit,,,,,,
+b,bge-m3,Asem Asem Tahu Seger,5,,hit,,,,,,
+b,bge-m3,Acar Telur Ceplok Labu Siam + Wortel,2,,miss,,,,,,
+b,bge-m3,Bali Tahu Tempe,4,,hit,,,,,,
+b,bge-m3,Bakwan sayuran n udang,2,,hit,,,,,,
+b,bge-m3,Ayam bakar rasa kriwul 😂,1,,miss,,,,,,
+b,bge-m3,Baked Dori Brocoli 'n Cheese,2,,miss,,,,,,
+b,bge-m3,Bistik Kambing / Sapi,3,,hit,,,,,,
+b,bge-m3,Bakso Sapi Keto #keto #ketopad #ketofy #ketofastosis,3,,miss,,,,,,
+b,bge-m3,Bakso tahu ceker,4,,hit,,,,,,
+b,bge-m3,Ayam feat telur bumbu kecap,2,,hit,,,,,,
+b,bge-m3,"Buncis,tempe",1,,miss,,,,,,
+b,bge-m3,Balado udang ceria,5,,hit,,,,,,
+b,bge-m3,Ayam Bakar Simple Teflon,3,,hit,,,,,,
+b,bge-m3,Balado ikan asin gabus,5,,hit,,,,,,
+b,bge-m3,Braised Lamb Shank,5,,miss,,,,,,
+b,bge-m3,Bakso Sapi Mudah & Simple,1,,hit,,,,,,
+b,bge-m3,Balado tahu tempe,1,,hit,,,,,,
+b,bge-m3,Balado telor sambal ijo,5,,hit,,,,,,
+b,bge-m3,Comro Goreng isi Tempe,1,,hit,,,,,,
+b,bge-m3,Bubur Udang,3,,hit,,,,,,
+b,bge-m3,Ayam bakar teflon bumbu instant,4,,hit,,,,,,
+b,bge-m3,Balado Ikan Pari Tawar,2,,hit,,,,,,
+b,bge-m3,Chai Ji Kue,1,,miss,,,,,,
+b,bge-m3,Bakso tulang sapi,3,,hit,,,,,,
+b,bge-m3,Batagor tahu,1,,hit,,,,,,
+b,bge-m3,Balado Terong Telur Ceplok,1,,hit,,,,,,
+b,bge-m3,Dadar Jagung tempe bacem simpel 😋,2,,miss,,,,,,
+b,bge-m3,Cah Buncis Udang,2,,hit,,,,,,
+b,bge-m3,Ayam Cabe Garam,2,,hit,,,,,,
+b,bge-m3,Balado jengkol gabus asin,1,,hit,,,,,,
+b,bge-m3,Garang Asem Kambing,1,,hit,,,,,,
+b,bge-m3,"Baso Aci, Daging Sapi plus Cekeeer..",4,,miss,,,,,,
+b,bge-m3,Bola Bola isi tahu,3,,hit,,,,,,
+b,bge-m3,Bali Telor,5,,hit,,,,,,
+b,bge-m3,Embes Embes Tempe,2,,miss,,,,,,
+b,bge-m3,Capcay Udang (no msg),3,,hit,,,,,,
+b,bge-m3,Ayam dan tempe sambel mentah,4,,miss,,,,,,
+b,bge-m3,Bandeng Presto Balado,3,,hit,,,,,,
+b,bge-m3,Goreng kambing simple,2,,hit,,,,,,
+b,bge-m3,Baso sapi,3,,hit,,,,,,
+b,bge-m3,Bola Tahu Kornet Ham Goreng,3,,hit,,,,,,
+b,bge-m3,Cah Tauge Dadar Telur diet: debm/keto friendly,2,,hit,,,,,,
+b,bge-m3,"Ikan asin 2T(terong, tempe)",5,,miss,,,,,,
+b,bge-m3,Cumi asin udang cabe ijo simple,4,,hit,,,,,,
+b,bge-m3,Ayam geprek ala momy kia,1,,miss,,,,,,
+b,bge-m3,Bihun tenggiri kuah kecap,5,,miss,,,,,,
+b,bge-m3,Gulai Cubadak (Gule nangka khas minang),1,,miss,,,,,,
+b,bge-m3,Beef Baccon Spagetty,4,,miss,,,,,,
+b,bge-m3,Bola tahu mozarella,3,,hit,,,,,,
+b,bge-m3,Cah toge telur dadar,5,,hit,,,,,,
+b,bge-m3,Kare telur puyuh dan tempe,3,,hit,,,,,,
+b,bge-m3,Fuyung hai udang,3,,hit,,,,,,
+b,bge-m3,Ayam Geprek Kol,5,,hit,,,,,,
+b,bge-m3,Bola-Bola Salmon,1,,miss,,,,,,
+b,bge-m3,Gulai kambing bumbu jawa enyaakkkkk......^$^,5,,miss,,,,,,
+b,bge-m3,Beef Brokoli Teriyaki,3,,hit,,,,,,
+b,bge-m3,Bola-bola tahu simple,4,,hit,,,,,,
+b,bge-m3,Camilan Omlet telur,5,,hit,,,,,,
+b,bge-m3,Kering Kentang dan tempe,5,,hit,,,,,,
+b,bge-m3,Gambas Udang Tumis,2,,hit,,,,,,
+b,bge-m3,Ayam geprek sederhana,5,,hit,,,,,,
+b,bge-m3,Bruchetta Salmon Mayo #BeraniBaking,5,,miss,,,,,,
+b,bge-m3,Gule kambing,5,,hit,,,,,,
+b,bge-m3,Beef Pepperoni Pizza,2,,hit,,,,,,
+b,bge-m3,Bun tahu,4,,miss,,,,,,
+b,bge-m3,Century Egg Salad,4,,miss,,,,,,
+b,bge-m3,"Kering Teri, Tempe Kacang Renyah",1,,hit,,,,,,
+b,bge-m3,Honey Walnut Shrimp (udang saos madu),4,,miss,,,,,,
+b,bge-m3,Ayam Geprek Super Pedas,4,,hit,,,,,,
+b,bge-m3,Bubur jagung tenggiri bumbu kuning,1,,miss,,,,,,
+b,bge-m3,Gule kambing super pedes,4,,miss,,,,,,
+b,bge-m3,Beef Spagetti Bolognaise,3,,miss,,,,,,
+b,bge-m3,Cilok + tahu kuah bakso,3,,hit,,,,,,
+b,bge-m3,Chicken Pop Corn Salted Egg,4,,hit,,,,,,
+b,bge-m3,Kol tempe hancur pedas,2,,miss,,,,,,
+b,bge-m3,Kaldu Gurih -Udang Mix,2,,miss,,,,,,
+b,bge-m3,Ayam goreng bumbu kacang,4,,hit,,,,,,
+b,bge-m3,Gami ikan mujair,5,,hit,,,,,,
+b,bge-m3,Iga Kambing Cardamom,2,,hit,,,,,,
+b,bge-m3,Beef Steak Black Pepper Sauce / Steak Sapi Saus Lada Hitam,1,,miss,,,,,,
+b,text-embedding-3-small,45.Lemper ayam,1,,miss,,,,,,
+b,text-embedding-3-small,Abon ikan patin,2,,hit,,,,,,
+b,text-embedding-3-small,#KitaBerbagi Soup Iga dan daging Kambing kuah susu,3,,miss,,,,,,
+b,text-embedding-3-small,Asem - asem daging sapi,3,,hit,,,,,,
+b,text-embedding-3-small,135. Tempe Tahu Kekinian,1,,hit,,,,,,
+b,text-embedding-3-small,09. Telur rebus goreng asam pedas manis,2,,miss,,,,,,
+b,text-embedding-3-small,Ayam kecap campur tempe,3,,hit,,,,,,
+b,text-embedding-3-small,Bakso udang (menu anak usia 2 tahun ke atas😉👌,4,,miss,,,,,,
+b,text-embedding-3-small,Asem-Asem Sayap ayam,1,,hit,,,,,,
+b,text-embedding-3-small,Asem Asem Patin,4,,hit,,,,,,
+b,text-embedding-3-small,Asem-asem kambing 🐐 #kitaberbagi,2,,miss,,,,,,
+b,text-embedding-3-small,Asem-asem buntut sapi,4,,hit,,,,,,
+b,text-embedding-3-small,Asam manis Udang tahu,5,,hit,,,,,,
+b,text-embedding-3-small,61. Telur Dadar Bumbu uleG Super Spicy,2,,miss,,,,,,
+b,text-embedding-3-small,Balado Tempe & Pete,4,,hit,,,,,,
+b,text-embedding-3-small,Bakwan sayur jagung+udang,4,,hit,,,,,,
+b,text-embedding-3-small,Ayam bakar bumbu bbq,5,,hit,,,,,,
+b,text-embedding-3-small,Asem2 Ikan Kakap Bumbu Kuning 🐟,3,,miss,,,,,,
+b,text-embedding-3-small,Bakwan Tetelan Daging Kambing Praktis,5,,miss,,,,,,
+b,text-embedding-3-small,Ati Sapi Kentang,1,,hit,,,,,,
+b,text-embedding-3-small,Asem Asem Tahu Seger,5,,miss,,,,,,
+b,text-embedding-3-small,Acar Telur Ceplok Labu Siam + Wortel,2,,miss,,,,,,
+b,text-embedding-3-small,Bali Tahu Tempe,4,,hit,,,,,,
+b,text-embedding-3-small,Bakwan sayuran n udang,2,,hit,,,,,,
+b,text-embedding-3-small,Ayam bakar rasa kriwul 😂,1,,miss,,,,,,
+b,text-embedding-3-small,Baked Dori Brocoli 'n Cheese,2,,miss,,,,,,
+b,text-embedding-3-small,Bistik Kambing / Sapi,3,,hit,,,,,,
+b,text-embedding-3-small,Bakso Sapi Keto #keto #ketopad #ketofy #ketofastosis,3,,miss,,,,,,
+b,text-embedding-3-small,Bakso tahu ceker,4,,hit,,,,,,
+b,text-embedding-3-small,Ayam feat telur bumbu kecap,2,,hit,,,,,,
+b,text-embedding-3-small,"Buncis,tempe",1,,miss,,,,,,
+b,text-embedding-3-small,Balado udang ceria,5,,hit,,,,,,
+b,text-embedding-3-small,Ayam Bakar Simple Teflon,3,,hit,,,,,,
+b,text-embedding-3-small,Balado ikan asin gabus,5,,hit,,,,,,
+b,text-embedding-3-small,Braised Lamb Shank,5,,miss,,,,,,
+b,text-embedding-3-small,Bakso Sapi Mudah & Simple,1,,hit,,,,,,
+b,text-embedding-3-small,Balado tahu tempe,1,,hit,,,,,,
+b,text-embedding-3-small,Balado telor sambal ijo,5,,hit,,,,,,
+b,text-embedding-3-small,Comro Goreng isi Tempe,1,,hit,,,,,,
+b,text-embedding-3-small,Bubur Udang,3,,hit,,,,,,
+b,text-embedding-3-small,Ayam bakar teflon bumbu instant,4,,hit,,,,,,
+b,text-embedding-3-small,Balado Ikan Pari Tawar,2,,hit,,,,,,
+b,text-embedding-3-small,Chai Ji Kue,1,,miss,,,,,,
+b,text-embedding-3-small,Bakso tulang sapi,3,,hit,,,,,,
+b,text-embedding-3-small,Batagor tahu,1,,hit,,,,,,
+b,text-embedding-3-small,Balado Terong Telur Ceplok,1,,hit,,,,,,
+b,text-embedding-3-small,Dadar Jagung tempe bacem simpel 😋,2,,miss,,,,,,
+b,text-embedding-3-small,Cah Buncis Udang,2,,hit,,,,,,
+b,text-embedding-3-small,Ayam Cabe Garam,2,,hit,,,,,,
+b,text-embedding-3-small,Balado jengkol gabus asin,1,,hit,,,,,,
+b,text-embedding-3-small,Garang Asem Kambing,1,,hit,,,,,,
+b,text-embedding-3-small,"Baso Aci, Daging Sapi plus Cekeeer..",4,,miss,,,,,,
+b,text-embedding-3-small,Bola Bola isi tahu,3,,hit,,,,,,
+b,text-embedding-3-small,Bali Telor,5,,hit,,,,,,
+b,text-embedding-3-small,Embes Embes Tempe,2,,miss,,,,,,
+b,text-embedding-3-small,Capcay Udang (no msg),3,,hit,,,,,,
+b,text-embedding-3-small,Ayam dan tempe sambel mentah,4,,miss,,,,,,
+b,text-embedding-3-small,Bandeng Presto Balado,3,,hit,,,,,,
+b,text-embedding-3-small,Goreng kambing simple,2,,hit,,,,,,
+b,text-embedding-3-small,Baso sapi,3,,hit,,,,,,
+b,text-embedding-3-small,Bola Tahu Kornet Ham Goreng,3,,miss,,,,,,
+b,text-embedding-3-small,Cah Tauge Dadar Telur diet: debm/keto friendly,2,,hit,,,,,,
+b,text-embedding-3-small,"Ikan asin 2T(terong, tempe)",5,,miss,,,,,,
+b,text-embedding-3-small,Cumi asin udang cabe ijo simple,4,,miss,,,,,,
+b,text-embedding-3-small,Ayam geprek ala momy kia,1,,miss,,,,,,
+b,text-embedding-3-small,Bihun tenggiri kuah kecap,5,,miss,,,,,,
+b,text-embedding-3-small,Gulai Cubadak (Gule nangka khas minang),1,,miss,,,,,,
+b,text-embedding-3-small,Beef Baccon Spagetty,4,,miss,,,,,,
+b,text-embedding-3-small,Bola tahu mozarella,3,,hit,,,,,,
+b,text-embedding-3-small,Cah toge telur dadar,5,,hit,,,,,,
+b,text-embedding-3-small,Kare telur puyuh dan tempe,3,,hit,,,,,,
+b,text-embedding-3-small,Fuyung hai udang,3,,hit,,,,,,
+b,text-embedding-3-small,Ayam Geprek Kol,5,,hit,,,,,,
+b,text-embedding-3-small,Bola-Bola Salmon,1,,miss,,,,,,
+b,text-embedding-3-small,Gulai kambing bumbu jawa enyaakkkkk......^$^,5,,hit,,,,,,
+b,text-embedding-3-small,Beef Brokoli Teriyaki,3,,hit,,,,,,
+b,text-embedding-3-small,Bola-bola tahu simple,4,,hit,,,,,,
+b,text-embedding-3-small,Camilan Omlet telur,5,,hit,,,,,,
+b,text-embedding-3-small,Kering Kentang dan tempe,5,,hit,,,,,,
+b,text-embedding-3-small,Gambas Udang Tumis,2,,hit,,,,,,
+b,text-embedding-3-small,Ayam geprek sederhana,5,,hit,,,,,,
+b,text-embedding-3-small,Bruchetta Salmon Mayo #BeraniBaking,5,,miss,,,,,,
+b,text-embedding-3-small,Gule kambing,5,,hit,,,,,,
+b,text-embedding-3-small,Beef Pepperoni Pizza,2,,hit,,,,,,
+b,text-embedding-3-small,Bun tahu,4,,miss,,,,,,
+b,text-embedding-3-small,Century Egg Salad,4,,miss,,,,,,
+b,text-embedding-3-small,"Kering Teri, Tempe Kacang Renyah",1,,hit,,,,,,
+b,text-embedding-3-small,Honey Walnut Shrimp (udang saos madu),4,,miss,,,,,,
+b,text-embedding-3-small,Ayam Geprek Super Pedas,4,,hit,,,,,,
+b,text-embedding-3-small,Bubur jagung tenggiri bumbu kuning,1,,hit,,,,,,
+b,text-embedding-3-small,Gule kambing super pedes,4,,miss,,,,,,
+b,text-embedding-3-small,Beef Spagetti Bolognaise,3,,miss,,,,,,
+b,text-embedding-3-small,Cilok + tahu kuah bakso,3,,hit,,,,,,
+b,text-embedding-3-small,Chicken Pop Corn Salted Egg,4,,hit,,,,,,
+b,text-embedding-3-small,Kol tempe hancur pedas,2,,miss,,,,,,
+b,text-embedding-3-small,Kaldu Gurih -Udang Mix,2,,miss,,,,,,
+b,text-embedding-3-small,Ayam goreng bumbu kacang,4,,hit,,,,,,
+b,text-embedding-3-small,Gami ikan mujair,5,,hit,,,,,,
+b,text-embedding-3-small,Iga Kambing Cardamom,2,,hit,,,,,,
+b,text-embedding-3-small,Beef Steak Black Pepper Sauce / Steak Sapi Saus Lada Hitam,1,,miss,,,,,,

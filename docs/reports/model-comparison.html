@@ -23,6 +23,12 @@ code { font-size: 0.85em; }
 .bar { display: inline-block; width: 72px; height: 8px; background: #e4e2da;
   border-radius: 4px; overflow: hidden; vertical-align: middle; }
 .bar > span { display: block; height: 100%; background: #2f6f4f; }
+h3 { font-size: 1rem; margin: 28px 0 4px; }
+h4 { font-size: 0.95rem; margin: 20px 0 4px; }
+.answer { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid #e4e2da; }
+.answer .meta { margin-bottom: 2px; }
+details { margin: 4px 0 0; font-size: 0.875rem; }
+details summary { cursor: pointer; color: #5c5c56; }
 @media (prefers-color-scheme: dark) {
   body { color: #ecebe6; background: #17171a; }
   th { background: #232327; }
@@ -30,23 +36,267 @@ code { font-size: 0.85em; }
   .meta, .note { color: #a5a49d; }
   .lead { color: #c9c8c1; }
   .bar { background: #33333a; }
+  .answer { border-left-color: #33333a; }
+  details summary { color: #a5a49d; }
 }
 </style>
 </head>
 <body>
 <h1>Perbandingan model koki dan embedding</h1>
-<p class="meta">Dibuat 2026-12-01T04:47:05+00:00 · commit 298bf9f · eval offline, tanpa database.</p>
+<p class="meta">Dibuat 2026-12-01T06:03:26+00:00 · commit 863e63d · eval offline, tanpa database.</p>
 <h2>Bagian A — model chat</h2>
 <p class="lead">Konteks dibekukan: tiga resep dari CSV yang sama untuk setiap model, dirender dengan prompt produksi. Laju lolos adalah fraksi sampel dengan verdict <code>pass</code> dari gerbang output.</p>
 <table>
 <thead><tr><th>Model</th><th>Sampel</th><th>Laju lolos</th><th>Grounded</th><th>Fabrication</th><th>Latensi rata-rata (s)</th><th>Kata rata-rata</th><th>Error</th></tr></thead>
 <tbody>
-<tr><td>deepseek-v4.1-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.91</td><td class="num">0.71</td><td class="num">3.17</td><td class="num">125.5</td><td class="num">0</td></tr>
-<tr><td>glm-5.3-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.89</td><td class="num">0.85</td><td class="num">3.69</td><td class="num">122.5</td><td class="num">0</td></tr>
-<tr><td>kimi-k3</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.90</td><td class="num">0.85</td><td class="num">4.16</td><td class="num">119.5</td><td class="num">0</td></tr>
-<tr><td>qwen3.8-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:93.3%"></span></span> 93.3%</td><td class="num">0.88</td><td class="num">0.66</td><td class="num">3.64</td><td class="num">152.9</td><td class="num">0</td></tr>
+<tr><td>deepseek-v4.1-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.91</td><td class="num">0.71</td><td class="num">3.77</td><td class="num">121.1</td><td class="num">0</td></tr>
+<tr><td>glm-5.3-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.87</td><td class="num">0.83</td><td class="num">4.59</td><td class="num">113.9</td><td class="num">0</td></tr>
+<tr><td>kimi-k3</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.90</td><td class="num">0.70</td><td class="num">5.97</td><td class="num">127.9</td><td class="num">0</td></tr>
+<tr><td>qwen3.8-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:93.3%"></span></span> 93.3%</td><td class="num">0.86</td><td class="num">0.61</td><td class="num">4.00</td><td class="num">152.4</td><td class="num">0</td></tr>
 </tbody>
 </table>
+<h3>Jawaban tiap model</h3>
+<p class="note">Cuplikan 240 karakter pertama; teks utuh ada di dalam <code>details</code>. Satu sampel ulangan pertama per model dan pertanyaan.</p>
+<section class="answers"><h4>resep rendang daging sapi</h4>
+<div class="answer">
+<p class="meta">deepseek-v4.1-flash</p>
+<p>Berikut resep rendang daging sapi dari koleksi saya:
+
+**Rendang Daging Sapi**
+
+Bahan:
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 bata…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep rendang daging sapi dari koleksi saya:<br><br>**Rendang Daging Sapi**<br><br>Bahan:<br>- 250 gr daging sapi, potong-potong<br>- 150 ml santan kental<br>- 300 ml santan cair<br>- 2 sdm minyak goreng<br>- 2 lembar daun salam<br>- 1 lembar daun jeruk<br>- 1 batang serai, geprek<br>- 2 sdm lengkuas, geprek<br>- 6 buah cengkeh<br>- 1 sdt garam<br>- 1/2 sdt merica bubuk<br>- 1/2 sdt gula pasir<br><br>Bumbu halus:<br>- 15 buah cabe merah keriting<br>- 5 siung bawang putih<br>- 8 buah bawang merah<br>- 1 cm kunyit<br><br>Langkah:<br>1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.<br>2. Tuangkan santan kental, aduk hingga rata.<br>3. Masukkan daging sapi, aduk hingga berubah warna.<br>4. Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.<br>5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.<br>6. Angkat, sajikan.<br><br>Catatan (estimasi umum, bukan dari teks resep): Resep ini tidak menyebutkan durasi memasak atau tingkat api secara rinci. Umumnya rendang dimasak dengan api kecil hingga kuah menyusut dan bumbu mengental.</p></details>
+</div>
+<div class="answer">
+<p class="meta">glm-5.3-flash</p>
+<p>Berikut resep Rendang Daging Sapi dari koleksi saya:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 …</p>
+<details><summary>Teks utuh</summary><p>Berikut resep Rendang Daging Sapi dari koleksi saya:<br><br>**Bahan:**<br>- 250 gr daging sapi, potong-potong<br>- 150 ml santan kental<br>- 300 ml santan cair<br>- 2 sdm minyak goreng<br>- 2 lembar daun salam<br>- 1 lembar daun jeruk<br>- 1 batang serai, geprek<br>- 2 sdm lengkuas, geprek<br>- 6 buah cengkeh<br>- 1 sdt garam<br>- 1/2 sdt merica bubuk<br>- 1/2 sdt gula pasir<br><br>**Bumbu halus:**<br>- 15 buah cabe merah keriting<br>- 5 siung bawang putih<br>- 8 buah bawang merah<br>- 1 cm kunyit<br><br>**Langkah:**<br>1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.<br>2. Tuangkan santan kental, aduk hingga rata.<br>3. Masukkan daging sapi, aduk hingga berubah warna.<br>4. Tuangkan santan cair, beri garam, merica, dan gula pasir. Aduk hingga rata.<br>5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.<br>6. Angkat dan sajikan.<br><br>Silakan bertanya jika Anda ingin variasi resep rendang lainnya.</p></details>
+</div>
+<div class="answer">
+<p class="meta">kimi-k3</p>
+<p>Berikut resep rendang daging sapi dari koleksi:
+
+**Bahan:**
+- 250 gr daging sapi, potong-potong
+- 150 ml santan kental
+- 300 ml santan cair
+- 2 sdm minyak goreng
+- 2 lembar daun salam
+- 1 lembar daun jeruk
+- 1 batang serai, geprek
+- 2 sm le…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep rendang daging sapi dari koleksi:<br><br>**Bahan:**<br>- 250 gr daging sapi, potong-potong<br>- 150 ml santan kental<br>- 300 ml santan cair<br>- 2 sdm minyak goreng<br>- 2 lembar daun salam<br>- 1 lembar daun jeruk<br>- 1 batang serai, geprek<br>- 2 sm lengkuas, geprek<br>- 6 buah cengkeh<br>- 1 sdt garam<br>- 1/2 sdt merica bubuk<br>- 1/2 sdt gula pasir<br><br>**Bumbu halus:**<br>- 15 buah cabe merah keriting<br>- 5 siung bawang putih<br>- 8 buah bawang merah<br>- 1 cm kunyit<br><br>**Langkah:**<br>1. Panaskan minyak goreng, tumis bumbu halus, daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.<br>2. Tuangkan santan kental, aduk hingga rata.<br>3. Masukkan daging sapi, aduk hingga berubah warna.<br>4. Tuangkan santan cair, bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.<br>5. Kecilkan api, tunggu hingga air surut sambil sesekali diaduk.<br>6. Angkat, sajikan.<br><br>Resep ini tidak menyebutkan estimasi durasi memasak.<br><br>Catatan (estimasi umum, bukan dari teks resep): rendang biasanya dimasak dengan api kecil sekitar 2–3 jam hingga daging empuk dan bumbu mengental serta berminyak.</p></details>
+</div>
+<div class="answer">
+<p class="meta">qwen3.8-flash</p>
+<p>Saya akan menyajikan resep Rendang Daging Sapi dari konteks yang tersedia. Berikut adalah versi dengan takaran 250 gr daging sapi:
+
+**Bahan:**
+*   250 gr daging sapi, potong-potong
+*   150 ml santan kental
+*   300 ml santan cair
+*   2 sdm m…</p>
+<details><summary>Teks utuh</summary><p>Saya akan menyajikan resep Rendang Daging Sapi dari konteks yang tersedia. Berikut adalah versi dengan takaran 250 gr daging sapi:<br><br>**Bahan:**<br>*   250 gr daging sapi, potong-potong<br>*   150 ml santan kental<br>*   300 ml santan cair<br>*   2 sdm minyak goreng<br>*   2 lembar daun salam<br>*   1 lembar daun jeruk<br>*   1 batang serai, geprek<br>*   2 cm lengkuas, geprek<br>*   6 buah cengkeh<br>*   1 sdt garam<br>*   1/2 sdt merica bubuk<br>*   1/2 sdt gula pasir<br><br>**Bumbu Halus:**<br>*   15 buah cabe merah keriting<br>*   5 siung bawang putih<br>*   8 buah bawang merah<br>*   1 cm kunyit<br><br>**Langkah Memasak:**<br>1.  Panaskan minyak goreng, tumis bumbu halus bersama daun salam, daun jeruk, serai, lengkuas, dan cengkeh hingga harum.<br>2.  Tuangkan santan kental ke dalam wajan, aduk hingga rata.<br>3.  Masukkan daging sapi, aduk hingga berubah warna.<br>4.  Tuangkan santan cair. Bumbui dengan garam, merica, dan gula pasir. Aduk hingga rata.<br>5.  Kecilkan api, masak hingga air surut sambil sesekali diaduk agar tidak gosong.<br>6.  Angkat dan sajikan.<br><br>Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api spesifik selain &quot;kecilkan api&quot;.<br><br>Catatan (estimasi umum, bukan dari teks resep): Proses pengeringan santan biasanya memakan waktu 1-2 jam…</p></details>
+</div>
+</section>
+<section class="answers"><h4>resep ayam goreng</h4>
+<div class="answer">
+<p class="meta">deepseek-v4.1-flash</p>
+<p>Berikut resep ayam goreng dari koleksi saya:
+
+**Ayam Goreng**
+
+Bahan:
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- Bumbu: 5 siung bawang putih (geprek), 3 siung bawang merah (geprek), 1 ruas kunyit (geprek), 1/2 sdm k…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep ayam goreng dari koleksi saya:<br><br>**Ayam Goreng**<br><br>Bahan:<br>- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)<br>- Bumbu: 5 siung bawang putih (geprek), 3 siung bawang merah (geprek), 1 ruas kunyit (geprek), 1/2 sdm ketumbar bubuk, 2 lembar daun salam, 1 lembar daun jeruk, 1 batang serai (geprek), secukupnya garam<br><br>Langkah:<br>1. Siapkan sedikit air dalam panci, didihkan.<br>2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.<br>3. Masukkan ayam, tambahkan garam, tes rasa. Diamkan beberapa menit hingga air menyusut dan bumbu meresap. Angkat dan sisihkan ayam dalam wadah kosong (dinginkan).<br>4. Panaskan wajan dan minyak goreng, goreng ayam satu persatu hingga warna menjadi kuning kecoklatan, sajikan.<br><br>Resep ini tidak menyebutkan estimasi durasi memasak, tingkat api, atau jumlah porsi.<br><br>Catatan (estimasi umum, bukan dari teks resep): Merebus hingga air menyusut biasanya memerlukan sekitar 20–30 menit, dan menggoreng ayam umumnya cukup dengan api sedang hingga kuning kecoklatan.<br><br>Ada juga versi Ayam Goreng Tepung dan Ayam Goreng dengan sambal di koleksi. Apakah Anda ingin resep tersebut?</p></details>
+</div>
+<div class="answer">
+<p class="meta">glm-5.3-flash</p>
+<p>Berikut resep Ayam Goreng dari koleksi saya:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep Ayam Goreng dari koleksi saya:<br><br>**Bahan:**<br>- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemaknya)<br>- 5 siung bawang putih (geprek)<br>- 3 siung bawang merah (geprek)<br>- 1 ruas kunyit (geprek)<br>- 1/2 sdm ketumbar bubuk<br>- 2 lembar daun salam<br>- 1 lembar daun jeruk<br>- 1 batang serai (geprek)<br>- Secukupnya garam<br><br>**Langkah:**<br>1. Siapkan sedikit air dalam panci, didihkan.<br>2. Jika sudah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.<br>3. Masukkan ayam, tambahkan garam, tes rasa, jika kurang bisa ditambahkan sesuai selera. Diamkan beberapa menit hingga air menyusut dan bumbu meresap, lalu angkat dan sisihkan ayam dalam wadah kosong (dinginkan).<br>4. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga warnanya kuning kecoklatan, sajikan.<br><br>Jika Anda ingin versi lain, saya juga punya resep Ayam Goreng dengan sambal dan Ayam Goreng Tepung. Silakan tanyakan bila tertarik.</p></details>
+</div>
+<div class="answer">
+<p class="meta">kimi-k3</p>
+<p>Berikut resep Ayam Goreng dari koleksi:
+
+**Bahan:**
+- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemak)
+- 5 siung bawang putih (geprek)
+- 3 siung bawang merah (geprek)
+- 1 ruas kunyit (geprek)
+- 1/2 sdm ketumbar bubuk
+- 2 lembar …</p>
+<details><summary>Teks utuh</summary><p>Berikut resep Ayam Goreng dari koleksi:<br><br>**Bahan:**<br>- 1 ekor ayam (cuci dan rebus sebentar untuk mengurangi lemak)<br>- 5 siung bawang putih (geprek)<br>- 3 siung bawang merah (geprek)<br>- 1 ruas kunyit (geprek)<br>- 1/2 sdm ketumbar bubuk<br>- 2 lembar daun salam<br>- 1 lembar daun jeruk<br>- 1 batang serai (geprek)<br>- secukupnya garam<br><br>**Langkah:**<br>1. Siapkan sedikit air dalam panci, didihkan.<br>2. Setelah mendidih, masukkan semua bumbu: bawang putih, bawang merah, kunyit, ketumbar, daun salam, daun jeruk, dan serai.<br>3. Masukkan ayam, tambahkan garam, tes rasa. Bila kurang asin, tambahkan garam sesuai selera.<br>4. Diamkan beberapa menit hingga air menyusut dan bumbu meresap.<br>5. Angkat ayam, sisihkan dalam wadah dan dinginkan.<br>6. Panaskan wajan dan minyak goreng, goreng ayam satu per satu hingga kuning kecoklatan.<br>7. Sajikan.<br><br>Resep ini tidak menyebutkan durasi masak dan porsi.<br><br>Catatan (estimasi umum, bukan dari teks resep): proses ungkep biasanya sekitar 20–30 menit, dan resep 1 ekor ayam umumnya cukup untuk 4–6 porsi.</p></details>
+</div>
+<div class="answer">
+<p class="meta">qwen3.8-flash</p>
+<p>Saya menemukan tiga varian resep ayam goreng dalam koleksi. Berikut ringkasannya:
+
+1. **Ayam Goreng Bumbu Ungkep**: Menggunakan bumbu racik instan, kunyit bubuk, jahe, dan bawang yang diblender halus lalu direbus bersama ayam hingga air hab…</p>
+<details><summary>Teks utuh</summary><p>Saya menemukan tiga varian resep ayam goreng dalam koleksi. Berikut ringkasannya:<br><br>1. **Ayam Goreng Bumbu Ungkep**: Menggunakan bumbu racik instan, kunyit bubuk, jahe, dan bawang yang diblender halus lalu direbus bersama ayam hingga air habis sebelum digoreng. Disajikan dengan sambal tomat cabai rawit.<br>2. **Ayam Goreng Rempah Segar**: Memakai bahan segar seperti kunyit geprek, daun salam, daun jeruk, serai, serta bawang merah dan putih yang digeprek. Ayam direbus sebentar untuk mengurangi lemak, lalu diungkep dengan bumbu hingga meresap sebelum digoreng kuning kecoklatan.<br>3. **Ayam Goreng Tepung Kriuk**: Fokus pada paha ayam yang dimarinasi dengan bawang putih halus, garam, lada, dan kaldu bubuk, kemudian didinginkan di kulkas. Pelapisnya adalah campuran tepung terigu dan maizena dengan celupan telur, menghasilkan tekstur keriting dan kriuk saat digoreng dengan api kecil.<br><br>Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik untuk semua langkah (kecuali poin 3).<br><br>Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30 menit hingga air menyusut, sementara penggorengan membutuhkan minyak panas sedang hingga ayam matang merata.<br><br>Mana yang ingin Anda buat?</p></details>
+</div>
+</section>
+<section class="answers"><h4>resep ikan bakar</h4>
+<div class="answer">
+<p class="meta">deepseek-v4.1-flash</p>
+<p>Berikut resep ikan bakar dari koleksi:
+
+**Ikan Kembung Bakar**
+Bahan: 4 ekor ikan kembung puring, secukupnya kecap manis. Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secuk…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep ikan bakar dari koleksi:<br><br>**Ikan Kembung Bakar**<br>Bahan: 4 ekor ikan kembung puring, secukupnya kecap manis. Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (opsional), secukupnya gula dan garam.<br>Langkah:<br>1. Bersihkan ikan lalu kerat sisinya. Kucuri dengan air jeruk nipis. Sisihkan.<br>2. Tumis bumbu halus dengan minyak hingga matang. Beri gula dan garam secukupnya. Angkat.<br>3. Balurkan bumbu ke seluruh ikan. Diamkan beberapa jam atau semalaman.<br>4. Panaskan pan, beri sedikit mentega lalu susun ikan. Masak hingga beberapa saat lalu balikkan ikan. Olesi dengan kecap manis. Lakukan tahap ini beberapa kali hingga bumbu meresap.<br>5. Sajikan dengan sambal kecap.<br><br>Tersedia juga dua resep **Ikan Gurame Bakar** dengan bumbu berbeda. Apakah Anda ingin resep gurame tersebut?</p></details>
+</div>
+<div class="answer">
+<p class="meta">glm-5.3-flash</p>
+<p>Berikut pilihan resep ikan bakar dari koleksi saya:
+
+1. **Ikan Kembung Bakar** – ikan kembung dibumbui bumbu halus, dimarinasi semalaman, lalu dimasak di pan dengan olesan kecap manis.
+2. **Ikan Gurame Bakar** – gurame dibakar di panggangan…</p>
+<details><summary>Teks utuh</summary><p>Berikut pilihan resep ikan bakar dari koleksi saya:<br><br>1. **Ikan Kembung Bakar** – ikan kembung dibumbui bumbu halus, dimarinasi semalaman, lalu dimasak di pan dengan olesan kecap manis.<br>2. **Ikan Gurame Bakar** – gurame dibakar di panggangan dengan olesan campuran bumbu halus, mentega, dan kecap manis.<br>3. **Ikan Gurame Bakar (versi happy call)** – gurame dipanggang di teflon happy call dengan api kecil, diolesi kecap manis pedas.<br><br>Mana yang ingin Anda buat? Saya akan tuliskan resep lengkapnya.</p></details>
+</div>
+<div class="answer">
+<p class="meta">kimi-k3</p>
+<p>Berikut resep **Ikan Kembung Bakar** dari koleksi:
+
+**Bahan:**
+- 4 ekor ikan kembung puring
+- Kecap manis secukupnya
+- Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupn…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep **Ikan Kembung Bakar** dari koleksi:<br><br>**Bahan:**<br>- 4 ekor ikan kembung puring<br>- Kecap manis secukupnya<br>- Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (optional), gula dan garam secukupnya<br><br>**Langkah:**<br>1. Bersihkan ikan, kerat sisinya, kucuri air jeruk nipis. Sisihkan.<br>2. Tumis bumbu halus dengan minyak hingga matang, beri gula dan garam. Angkat.<br>3. Balurkan bumbu ke seluruh ikan, diamkan beberapa jam atau semalaman.<br>4. Panaskan pan, beri sedikit mentega, susun ikan. Masak beberapa saat lalu balik, olesi kecap manis. Ulangi hingga bumbu meresap.<br>5. Sajikan dengan sambal kecap.<br><br>Alternatif lain di koleksi: **Ikan Gurame Bakar** (bumbu ketumbar, dibakar di panggangan) atau versi happy call dengan kecap manis pedas. Mau resep lengkap salah satunya?</p></details>
+</div>
+<div class="answer">
+<p class="meta">qwen3.8-flash</p>
+<p>Berikut adalah resep **Ikan Kembung Bakar** dari koleksi yang tersedia:
+
+**Bahan:**
+*   4 ekor ikan kembung puring
+*   Kecap manis secukupnya
+*   Air jeruk nipis
+*   Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, …</p>
+<details><summary>Teks utuh</summary><p>Berikut adalah resep **Ikan Kembung Bakar** dari koleksi yang tersedia:<br><br>**Bahan:**<br>*   4 ekor ikan kembung puring<br>*   Kecap manis secukupnya<br>*   Air jeruk nipis<br>*   Bumbu halus: 10 siung bawang merah, 7 siung bawang putih, 2 butir kemiri, 2 ruas kunyit, 1 ruas jahe, cabe merah secukupnya, 1 sdt ketumbar (opsional), gula dan garam secukupnya.<br>*   Sedikit mentega untuk memanggang.<br><br>**Langkah Memasak:**<br>1.  Bersihkan ikan lalu kerat sisi-sisinya. Kucuri dengan air jeruk nipis, sisihkan.<br>2.  Tumis bumbu halus dengan minyak hingga matang. Beri gula dan garam secukupnya, angkat.<br>3.  Balurkan bumbu ke seluruh permukaan ikan. Diamkan beberapa jam atau semalaman agar meresap.<br>4.  Panaskan pan, beri sedikit mentega, lalu susun ikan. Masak hingga beberapa saat, balikkan ikan, dan olesi dengan kecap manis. Ulangi tahap ini beberapa kali hingga bumbu meresap sempurna.<br>5.  Sajikan dengan sambal kecap.<br><br>Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik.<br><br>Catatan (estimasi umum, bukan dari teks resep): Biasanya proses pemanggangan di atas wajan datar membutuhkan waktu sekitar 10-15 menit per sisi dengan api sedang agar ikan matang merata tanpa gosong.</p></details>
+</div>
+</section>
+<section class="answers"><h4>resep tahu bacem</h4>
+<div class="answer">
+<p class="meta">deepseek-v4.1-flash</p>
+<p>Berikut resep Tahu Bacem:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis dan garam secukupnya
+- 2 lembar daun salam
+- Lengkuas, geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar
+
+**Langka…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep Tahu Bacem:<br><br>**Bahan:**<br>- 10 buah tahu putih<br>- 1 keping gula merah<br>- Kecap manis dan garam secukupnya<br>- 2 lembar daun salam<br>- Lengkuas, geprek<br>- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar<br><br>**Langkah:**<br>1. Haluskan bawang merah, bawang putih, dan ketumbar.<br>2. Rebus tahu dengan air hingga terendam.<br>3. Masukkan bumbu halus, daun salam, lengkuas, gula merah, kecap manis, dan garam.<br>4. Rebus dengan api kecil sampai air surut dan bumbu meresap.<br>5. Tiriskan tahu, lalu goreng sampai kecoklatan.<br><br>Resep ini tidak menyebutkan estimasi durasi masak dan porsi.<br><br>Catatan (estimasi umum, bukan dari teks resep): merebus hingga air surut biasanya memerlukan sekitar 20–30 menit dengan api kecil, dan menggoreng tahu cukup 1–2 menit per sisi hingga kecoklatan.</p></details>
+</div>
+<div class="answer">
+<p class="meta">glm-5.3-flash</p>
+<p>Berikut resep Tahu Bacem:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis, secukupnya
+- Garam, secukupnya
+- 2 lembar daun salam
+- Lengkuas geprek
+- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep Tahu Bacem:<br><br>**Bahan:**<br>- 10 buah tahu putih<br>- 1 keping gula merah<br>- Kecap manis, secukupnya<br>- Garam, secukupnya<br>- 2 lembar daun salam<br>- Lengkuas geprek<br>- Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar<br><br>**Langkah:**<br>1. Rebus tahu dengan air sampai tahu terendam.<br>2. Masukkan bumbu halus dan bumbu lainnya.<br>3. Rebus dengan api kecil sampai air surut dan bumbu meresap.<br>4. Tiriskan tahu, lalu goreng sampai kecoklatan.<br><br>Selamat mencoba! Jika Anda ingin variasi lain, saya punya dua resep tahu bacem lain di koleksi.</p></details>
+</div>
+<div class="answer">
+<p class="meta">kimi-k3</p>
+<p>Berikut resep tahu bacem dari koleksi:
+
+**Bahan:**
+- 10 buah tahu putih
+- 1 keping gula merah
+- Kecap manis
+- Garam
+- 2 lembar daun salam
+- Lengkuas geprek
+
+**Bumbu halus:**
+- 4 siung bawang merah
+- 3 siung bawang putih
+- 1 sdm ketumbar
+
+**…</p>
+<details><summary>Teks utuh</summary><p>Berikut resep tahu bacem dari koleksi:<br><br>**Bahan:**<br>- 10 buah tahu putih<br>- 1 keping gula merah<br>- Kecap manis<br>- Garam<br>- 2 lembar daun salam<br>- Lengkuas geprek<br><br>**Bumbu halus:**<br>- 4 siung bawang merah<br>- 3 siung bawang putih<br>- 1 sdm ketumbar<br><br>**Langkah:**<br>1. Rebus tahu dengan air hingga tahu terendam.<br>2. Masukkan bumbu halus, gula merah, kecap manis, garam, daun salam, dan lengkuas.<br>3. Rebus dengan api kecil sampai air surut dan bumbu meresap.<br>4. Tiriskan tahu, lalu goreng sampai kecoklatan.<br><br>Resep ini tidak menyebutkan takaran pasti untuk kecap manis, garam, dan lengkuas.</p></details>
+</div>
+<div class="answer">
+<p class="meta">qwen3.8-flash</p>
+<p>Saya menemukan tiga varian Tahu Bacem dalam koleksi. Berikut ringkasan bahan dan langkah dari resep [2] yang paling sederhana:
+
+**Bahan:**
+*   10 buah tahu putih
+*   1 keping gula merah, Kecap manis, Garam
+*   2 lembar Daun salam, Lengkuas …</p>
+<details><summary>Teks utuh</summary><p>Saya menemukan tiga varian Tahu Bacem dalam koleksi. Berikut ringkasan bahan dan langkah dari resep [2] yang paling sederhana:<br><br>**Bahan:**<br>*   10 buah tahu putih<br>*   1 keping gula merah, Kecap manis, Garam<br>*   2 lembar Daun salam, Lengkuas geprek<br>*   Bumbu halus: 4 siung bawang merah, 3 siung bawang putih, 1 sdm ketumbar<br><br>**Langkah Memasak:**<br>1. Rebus tahu dengan air hingga terendam.<br>2. Masukkan bumbu halus dan bumbu lainnya (gula merah, kecap, garam, daun salam, lengkuas).<br>3. Rebus dengan api kecil sampai air surut dan bumbu meresap.<br>4. Tiriskan tahu, lalu goreng sampai kecoklatan.<br><br>Resep ini tidak menyebutkan estimasi durasi masak atau tingkat api secara spesifik selain &quot;api kecil&quot;.<br><br>Catatan (estimasi umum, bukan dari teks resep): Proses ungkep biasanya memakan waktu 20-30 menit hingga air habis, dan penggorengan sekitar 5-7 menit per sisi hingga berwarna cokelat merata.</p></details>
+</div>
+</section>
+<section class="answers"><h4>masak apa yang cepat</h4>
+<div class="answer">
+<p class="meta">deepseek-v4.1-flash</p>
+<p>Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+3. Saya tidak akan menebak mana yang Anda suka.
+4. Setelah detail itu ada, saya akan mencarika…</p>
+<details><summary>Teks utuh</summary><p>Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.<br>2. Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.<br>3. Saya tidak akan menebak mana yang Anda suka.<br>4. Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.</p></details>
+</div>
+<div class="answer">
+<p class="meta">glm-5.3-flash</p>
+<p>Berikut tiga hidangan cepat dari koleksi resep yang tersedia:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — daging sapi dengan bumbu krengsengan sachet, tinggal tumis dan masak sampai merasuk.
+2. **Udang Masak Cepat Asam Manis Tanpa Kupas** …</p>
+<details><summary>Teks utuh</summary><p>Berikut tiga hidangan cepat dari koleksi resep yang tersedia:<br><br>1. **Krengsegan Daging Sapi Masak Cepat** — daging sapi dengan bumbu krengsengan sachet, tinggal tumis dan masak sampai merasuk.<br>2. **Udang Masak Cepat Asam Manis Tanpa Kupas** — udang utuh langsung dimasak dengan saos tomat dan saos tiram, tanpa proses kupas.<br>3. **Tongseng Kambing Cepat** — daging kambing yang sudah direbus, tinggal tumis bumbu dan masak dengan air sampai kuah menyusut.<br><br>Ketiganya memang dirancang untuk dimasak cepat. Mana yang ingin Anda buat? Saya bisa tuliskan resep lengkapnya.</p></details>
+</div>
+<div class="answer">
+<p class="meta">kimi-k3</p>
+<p>Berikut tiga pilihan masak cepat dari koleksi:
+
+1. **Krengsegan Daging Sapi Masak Cepat** — daging sudah direbus empuk, tinggal tumis bumbu.
+2. **Udang Masak Cepat Asam Manis tanpa Kupas** — udang dimasak sebentar hingga berubah warna.
+3. *…</p>
+<details><summary>Teks utuh</summary><p>Berikut tiga pilihan masak cepat dari koleksi:<br><br>1. **Krengsegan Daging Sapi Masak Cepat** — daging sudah direbus empuk, tinggal tumis bumbu.<br>2. **Udang Masak Cepat Asam Manis tanpa Kupas** — udang dimasak sebentar hingga berubah warna.<br>3. **Tongseng Kambing Cepat** — daging kambing rebus diiris tipis, bumbu cepat meresap.<br><br>Mana yang ingin Anda buat?</p></details>
+</div>
+<div class="answer">
+<p class="meta">qwen3.8-flash</p>
+<p>Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.
+Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.
+Saya tidak akan menebak mana yang Anda suka.
+Setelah detail itu ada, saya akan mencarikan resep y…</p>
+<details><summary>Teks utuh</summary><p>Saya belum dapat merekomendasikan satu resep tanpa kriteria dari Anda.<br>Sebutkan jenis masakan, bahan yang sedang Anda punya, atau selera Anda.<br>Saya tidak akan menebak mana yang Anda suka.<br>Setelah detail itu ada, saya akan mencarikan resep yang sesuai dari koleksi.</p></details>
+</div>
+</section>
 <h2>Bagian B — model embedding</h2>
 <p class="lead">Recall@5 judul held-out per lipatan seimbang. Hit bila salah satu dari lima judul terdekat punya Jaccard ≥ 0,5 terhadap judul kueri. Tidak ada database dan tidak ada retriever.</p>
 <table>
@@ -62,9 +312,15 @@ code { font-size: 0.85em; }
 <tr><td>bge-m3</td><td class="num">3</td><td class="num">20</td><td class="num">16</td><td class="num"><span class="bar"><span style="width:80.0%"></span></span> 80.0%</td></tr>
 <tr><td>bge-m3</td><td class="num">4</td><td class="num">20</td><td class="num">10</td><td class="num"><span class="bar"><span style="width:50.0%"></span></span> 50.0%</td></tr>
 <tr><td>bge-m3</td><td class="num">5</td><td class="num">20</td><td class="num">14</td><td class="num"><span class="bar"><span style="width:70.0%"></span></span> 70.0%</td></tr>
+<tr><td>text-embedding-3-small</td><td class="num">1</td><td class="num">20</td><td class="num">12</td><td class="num"><span class="bar"><span style="width:60.0%"></span></span> 60.0%</td></tr>
+<tr><td>text-embedding-3-small</td><td class="num">2</td><td class="num">20</td><td class="num">11</td><td class="num"><span class="bar"><span style="width:55.0%"></span></span> 55.0%</td></tr>
+<tr><td>text-embedding-3-small</td><td class="num">3</td><td class="num">20</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:75.0%"></span></span> 75.0%</td></tr>
+<tr><td>text-embedding-3-small</td><td class="num">4</td><td class="num">20</td><td class="num">11</td><td class="num"><span class="bar"><span style="width:55.0%"></span></span> 55.0%</td></tr>
+<tr><td>text-embedding-3-small</td><td class="num">5</td><td class="num">20</td><td class="num">14</td><td class="num"><span class="bar"><span style="width:70.0%"></span></span> 70.0%</td></tr>
 </tbody>
 </table>
-<p class="note">qwen3-embedding-0.6b — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 1.58 s/batch. Recall@5 lipatan: rata-rata 0.540, min 0.350, maks 0.700, stdev 0.139.</p>
-<p class="note">bge-m3 — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 0.77 s/batch. Recall@5 lipatan: rata-rata 0.620, min 0.500, maks 0.800, stdev 0.130.</p>
+<p class="note">qwen3-embedding-0.6b — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 1.97 s/batch. Recall@5 lipatan: rata-rata 0.540, min 0.350, maks 0.700, stdev 0.139.</p>
+<p class="note">bge-m3 — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 1.07 s/batch. Recall@5 lipatan: rata-rata 0.620, min 0.500, maks 0.800, stdev 0.130.</p>
+<p class="note">text-embedding-3-small — dimensi 1536, indeks 11094 judul, batch 176 × 64, rata-rata 0.84 s/batch. Recall@5 lipatan: rata-rata 0.630, min 0.550, maks 0.750, stdev 0.091.</p>
 </body>
 </html>

@@ -6,7 +6,9 @@ feeds the selector rows directly. The gateway, the guardrail and the embedding
 client are never touched here.
 """
 
+import csv
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -183,6 +185,109 @@ def test_embed_batches_caps_each_request_at_the_production_batch_size():
     assert len(latencies) == 3
 
 
+# --- dimension-agnostic embeddings ------------------------------------------
+
+
+def embedding_model(name="text-embedding-3-small"):
+    return SimpleNamespace(
+        model=name,
+        api_key="test-key",
+        endpoint=lambda path: f"https://example.test/{path}",
+    )
+
+
+def test_embed_vectors_keeps_the_1536_dimension_the_production_validator_rejects():
+    calls = []
+
+    def fake_post(url, payload, *, api_key, timeout):
+        calls.append((url, payload))
+        return {
+            "data": [{"index": index, "embedding": [0.5] * 1536} for index in range(3)]
+        }
+
+    vectors = mc.embed_vectors(
+        embedding_model(), ["a", "b", "c"], post=fake_post
+    )
+
+    assert [len(vector) for vector in vectors] == [1536, 1536, 1536]
+    assert calls[0][0] == "https://example.test/embeddings"
+    assert calls[0][1] == {
+        "model": "text-embedding-3-small",
+        "input": ["a", "b", "c"],
+    }
+
+
+def test_run_embedding_model_reports_the_dimension_it_received():
+    def fake_embed(model, texts, *, batch_size):
+        return [[0.1] * 1536 for _ in texts]
+
+    result = mc.run_embedding_model(
+        "text-embedding-3-small",
+        config=object(),
+        index_titles=["Ayam Bakar", "Ikan Bakar"],
+        query_titles=["Ayam Bakar"],
+        folds=1,
+        embed_fn=fake_embed,
+    )
+
+    assert result["summary"]["dim"] == 1536
+
+
+def test_embed_vectors_rejects_a_response_with_too_few_vectors():
+    def fake_post(url, payload, *, api_key, timeout):
+        return {
+            "data": [
+                {"index": 0, "embedding": [0.1]},
+                {"index": 1, "embedding": [0.1]},
+            ]
+        }
+
+    with pytest.raises(ValueError, match="tidak lengkap"):
+        mc.embed_vectors(embedding_model(), ["a", "b", "c"], post=fake_post)
+
+
+def test_embed_vectors_rejects_vectors_of_different_lengths():
+    def fake_post(url, payload, *, api_key, timeout):
+        return {
+            "data": [
+                {"index": 0, "embedding": [0.1, 0.2]},
+                {"index": 1, "embedding": [0.1]},
+            ]
+        }
+
+    with pytest.raises(ValueError, match="dimensi"):
+        mc.embed_vectors(embedding_model(), ["a", "b"], post=fake_post)
+
+
+def test_embed_vectors_orders_by_index_when_the_provider_reverses_data():
+    def fake_post(url, payload, *, api_key, timeout):
+        return {
+            "data": [
+                {"index": 2, "embedding": [3.0]},
+                {"index": 0, "embedding": [1.0]},
+                {"index": 1, "embedding": [2.0]},
+            ]
+        }
+
+    vectors = mc.embed_vectors(embedding_model(), ["a", "b", "c"], post=fake_post)
+
+    assert vectors == [[1.0], [2.0], [3.0]]
+
+
+def test_embed_batches_defaults_to_the_dimension_agnostic_client(monkeypatch):
+    seen = []
+
+    def fake_embed(model, texts, *, batch_size):
+        seen.append(list(texts))
+        return [[1.0] for _ in texts]
+
+    monkeypatch.setattr(mc, "embed_vectors", fake_embed)
+    vectors, _latencies = mc.embed_batches(object(), ["a", "b"], batch_size=1)
+
+    assert seen == [["a"], ["b"]]
+    assert len(vectors) == 2
+
+
 # --- context selection ------------------------------------------------------
 
 
@@ -239,6 +344,64 @@ def test_select_recipes_skips_rows_without_ingredients_and_steps():
     assert [item["recipe_id"] for item in picked] == ["ayam:2"]
 
 
+# --- part A rows ------------------------------------------------------------
+
+
+def test_run_chat_matrix_stores_the_capped_answer_text():
+    rows = mc.run_chat_matrix(
+        ["m"],
+        ["q"],
+        {"q": {"messages": [], "context": ""}},
+        repeats=1,
+        chat_fn=lambda messages, *, model, config: "jawaban uji",
+        gate_fn=lambda question, answer, context: mc.systemone.Decision(
+            verdict=mc.systemone.Verdict.PASS
+        ),
+        cap_fn=lambda text: text.upper(),
+        clock=lambda: 0.0,
+    )
+
+    assert rows[0]["answer"] == "JAWABAN UJI"
+    assert rows[0]["words"] == 2
+    assert rows[0]["verdict"] == "pass"
+
+
+def test_run_chat_matrix_records_an_empty_answer_when_the_call_fails():
+    def failing_chat(messages, *, model, config):
+        raise RuntimeError("gateway down")
+
+    rows = mc.run_chat_matrix(
+        ["m"],
+        ["q"],
+        {"q": {"messages": [], "context": ""}},
+        repeats=1,
+        chat_fn=failing_chat,
+        gate_fn=lambda *args: pytest.fail("gate must not run"),
+        clock=lambda: 0.0,
+    )
+
+    assert rows[0]["answer"] == ""
+    assert rows[0]["error"] == "RuntimeError: gateway down"
+
+
+def test_run_chat_matrix_clears_the_answer_when_a_later_step_fails():
+    def failing_gate(*args):
+        raise RuntimeError("gate down")
+
+    rows = mc.run_chat_matrix(
+        ["m"],
+        ["q"],
+        {"q": {"messages": [], "context": ""}},
+        repeats=1,
+        chat_fn=lambda messages, *, model, config: "jawaban uji",
+        gate_fn=failing_gate,
+        clock=lambda: 0.0,
+    )
+
+    assert rows[0]["answer"] == ""
+    assert rows[0]["error"] == "RuntimeError: gate down"
+
+
 # --- secret hygiene ---------------------------------------------------------
 
 
@@ -269,7 +432,9 @@ def test_redact_drops_a_key_shaped_token_that_was_never_configured():
 # --- HTML and JSON output ---------------------------------------------------
 
 
-def chat_row(error="", verdict="pass", model="deepseek-v4.1-flash"):
+def chat_row(
+    error="", verdict="pass", model="deepseek-v4.1-flash", answer="jawaban uji"
+):
     return {
         "part": "a",
         "model": model,
@@ -281,6 +446,7 @@ def chat_row(error="", verdict="pass", model="deepseek-v4.1-flash"):
         "fabrication": 0.8,
         "latency_s": 3.21,
         "words": 120,
+        "answer": answer,
         "error": error,
     }
 
@@ -349,3 +515,42 @@ def test_report_artifacts_cannot_carry_a_configured_key():
 
     assert key not in blob
     assert "abcdefghijklmnopqrstuvwxyz012345" not in blob
+
+
+def test_csv_columns_include_the_full_answer():
+    assert "answer" in mc.CSV_COLUMNS
+
+
+def test_csv_round_trips_a_full_multiline_answer(tmp_path):
+    row = chat_row(answer='baris satu\n"baris dua", <script>')
+    path = tmp_path / "rows.csv"
+
+    mc.write_csv(path, [row])
+
+    with path.open(newline="", encoding="utf-8") as handle:
+        loaded = list(csv.DictReader(handle))
+    assert loaded[0]["answer"] == row["answer"]
+
+
+def test_html_renders_answers_as_escaped_text_with_a_full_text_toggle():
+    rows = [chat_row(answer="<script>alert('x')</script>\nbaris dua")]
+    page = mc.render_html(report(rows=rows))
+
+    assert "<script" not in page.lower()
+    assert "&lt;script&gt;" in page
+    assert "Jawaban tiap model" in page
+    assert "Teks utuh" in page
+    assert "baris dua" in page
+    assert "<br>" in page
+
+
+def test_html_preview_stops_at_240_characters():
+    page = mc.render_html(report(rows=[chat_row(answer="x" * 300)]))
+
+    assert "x" * 240 + "…" in page
+
+
+def test_html_marks_an_empty_answer():
+    page = mc.render_html(report(rows=[chat_row(answer="")]))
+
+    assert "tidak ada jawaban" in page

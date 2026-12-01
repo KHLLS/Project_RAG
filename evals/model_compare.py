@@ -13,7 +13,7 @@ database and no retriever:
   * Part B holds no context at all. Index titles and held-out query titles come
     from the loader's split (`db.ingest.load.SEED` and `HELDOUT_FRACTION`, read
     here, never copied). Titles are embedded in batches of 64 through
-    `rag.embed.embed_texts`, ranked by cosine, and a query is a hit when one of
+    `embed_vectors`, ranked by cosine, and a query is a hit when one of
     the five nearest index titles clears `evals.recall.jaccard` (`>= 0.5`).
     Balanced folds over the query list report recall per fold, then
     mean/min/max/stdev.
@@ -26,11 +26,13 @@ exception message goes through `redact()` (configured key values, `Bearer`
 tokens, long opaque tokens) and is cut to 120 characters before it is stored.
 `--help` exits before any config file is read: no network, no database.
 
-`rag.embed.embed_texts` owns the request shape and validates every vector
-against the production `EMBEDDING_DIM` (1024). Part B therefore reports the
-dimension it actually got, and a model that returns another size surfaces as an
-`error` sample instead of a silently padded vector; this harness does not
-re-implement the HTTP client to work around that.
+Part B deliberately bypasses `rag.embed.embed_texts`: that function owns the
+production request path and validates every vector against `EMBEDDING_DIM`
+(1024), while this comparison must accept models of other sizes
+(`text-embedding-3-small` returns 1536). `embed_vectors` keeps the same request
+shape through `rag.transport.post_json` and validates only what the comparison
+needs (count, numeric vectors, one shared dimension per run). `rag.embed` stays
+the single production path; nothing here writes to the index.
 
 Run:
   python -m evals.model_compare --only all
@@ -64,7 +66,7 @@ from db.ingest.load import word_token_len
 from evals.recall import DEFAULT_JACCARD, jaccard, title_tokens
 from guardrails import systemone
 from prompts import chef
-from rag import client, embed
+from rag import client, embed, transport
 from rag.config import (
     ConfigError,
     KenariEmbeddingConfig,
@@ -83,9 +85,15 @@ DEFAULT_CHAT_MODELS = (
     "kimi-k3",
     "qwen3.8-flash",
 )
-DEFAULT_EMBEDDING_MODELS = ("qwen3-embedding-0.6b", "qwen3-embedding-8b")
-# The one embedding model served by OpenCode Go instead of Kenari (spec: both are
-# Qwen, so a measured gap is model size, not model family).
+DEFAULT_EMBEDDING_MODELS = (
+    "qwen3-embedding-0.6b",
+    "bge-m3",
+    "text-embedding-3-small",
+)
+# Every default above is served by Kenari (`embedding_config()`). This set only
+# exists for an explicit `--emb-models qwen3-embedding-8b`, the one embedding
+# model served by OpenCode Go instead (spec: both are Qwen, so a measured gap is
+# model size, not model family).
 OPENCODE_EMBEDDING_MODELS = frozenset({"qwen3-embedding-8b"})
 
 DEFAULT_QUESTIONS = (
@@ -102,6 +110,7 @@ DEFAULT_FOLDS = 5
 DEFAULT_LIMIT_QUERIES = 100
 TOP_TITLES = 5
 EMBED_BATCH_SIZE = embed.BATCH_SIZE
+ANSWER_PREVIEW_CHARS = 240
 
 # Fold assignment only. The ingest split seed is `ingest.load.SEED`, read at call
 # time; rewriting it here would create a second source that can drift.
@@ -123,6 +132,7 @@ CSV_COLUMNS = (
     "fabrication",
     "latency_s",
     "words",
+    "answer",
     "error",
 )
 
@@ -364,12 +374,14 @@ def run_chat_matrix(
                 grounded: float | None = None
                 fabrication: float | None = None
                 words = 0
+                answer_text = ""
                 error = ""
                 began = tick()
                 try:
                     answer = chat(prepared["messages"], model=model, config=config)
                     latency = tick() - began
                     capped = cap(answer)
+                    answer_text = capped
                     words = len(capped.split())
                     decision = gate(question, capped, prepared["context"])
                     verdict = decision.verdict.value
@@ -377,6 +389,7 @@ def run_chat_matrix(
                     fabrication = _signal(decision.values, "fabrication")
                 except Exception as exc:  # one failed call must not stop the run
                     latency = tick() - began
+                    answer_text = ""
                     error = error_note(exc, secrets)
                 rows.append(
                     {
@@ -390,6 +403,7 @@ def run_chat_matrix(
                         "fabrication": _round(fabrication, 4),
                         "latency_s": _round(latency, 4),
                         "words": words,
+                        "answer": answer_text,
                         "error": error,
                     }
                 )
@@ -548,6 +562,90 @@ def embedding_model_config(
     return replace(kenari, model=name)
 
 
+def embed_vectors(
+    model: Any,
+    texts: Iterable[str],
+    *,
+    batch_size: int = EMBED_BATCH_SIZE,
+    post: Callable[..., dict[str, Any]] | None = None,
+) -> list[list[float]]:
+    """Embed one batch with any model, keeping the dimension it actually returns.
+
+    Same request shape as `rag.embed.embed_texts`, but without the production
+    `EMBEDDING_DIM` check: part B compares models whose vectors are not 1024
+    long. The reply is ordered by `index` when the provider sends one.
+    """
+    items = list(texts)
+    if not items:
+        return []
+    limit = max(1, min(int(batch_size), EMBED_BATCH_SIZE))
+    if len(items) > limit:
+        raise ValueError(
+            f"satu request embeddings maksimum {limit} teks; diminta {len(items)}"
+        )
+    send = post or transport.post_json
+    response = send(
+        model.endpoint("embeddings"),
+        {"model": model.model, "input": items},
+        api_key=model.api_key,
+        timeout=embed.EMBEDDING_TIMEOUT,
+    )
+    return _response_vectors(response, len(items))
+
+
+def _response_vectors(response: Any, expected: int) -> list[list[float]]:
+    """Vectors from an embeddings reply, ordered by `index`, validated for use."""
+    data = response.get("data") if isinstance(response, dict) else None
+    if not isinstance(data, list) or len(data) != expected:
+        got = len(data) if isinstance(data, list) else 0
+        raise ValueError(
+            f"respons embeddings tidak lengkap: {got} dari {expected} vektor"
+        )
+
+    ordered: list[tuple[int, list[float]]] = []
+    for position, item in enumerate(data):
+        if not isinstance(item, dict):
+            raise ValueError("respons embeddings memuat item yang bukan objek")
+        embedding = item.get("embedding")
+        if not isinstance(embedding, list) or not embedding:
+            raise ValueError(
+                "respons embeddings memuat vektor yang bukan array angka pada "
+                f"posisi {position}"
+            )
+        values: list[float] = []
+        for value in embedding:
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                raise ValueError("respons embeddings memuat nilai vektor non-numerik")
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError(
+                    "respons embeddings memuat nilai vektor tidak berhingga"
+                )
+            values.append(number)
+        index = item.get("index", position)
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or not 0 <= index < expected
+        ):
+            raise ValueError(
+                f"respons embeddings memuat index {index!r} di luar rentang input"
+            )
+        ordered.append((index, values))
+
+    if len({index for index, _values in ordered}) != expected:
+        raise ValueError("respons embeddings memuat index ganda")
+    ordered.sort(key=lambda pair: pair[0])
+    vectors = [values for _index, values in ordered]
+    lengths = {len(vector) for vector in vectors}
+    if len(lengths) > 1:
+        dims = ", ".join(str(length) for length in sorted(lengths))
+        raise ValueError(
+            f"respons embeddings memuat dimensi vektor berbeda dalam satu run: {dims}"
+        )
+    return vectors
+
+
 def embed_batches(
     model: KenariEmbeddingConfig,
     texts: Iterable[str],
@@ -560,13 +658,14 @@ def embed_batches(
     """Embed `texts` in batches of at most 64, returning vectors and per-batch seconds.
 
     The batch size is capped at `rag.embed.BATCH_SIZE`, the request limit the
-    production client already enforces.
+    production client already enforces. The default sender is `embed_vectors`,
+    which accepts any output dimension, not `rag.embed.embed_texts`.
     """
     items = list(texts)
     if not items:
         return [], []
     size = max(1, min(int(batch_size), EMBED_BATCH_SIZE))
-    send = embed_fn or embed.embed_texts
+    send = embed_fn or embed_vectors
     tick = clock or time.perf_counter
     total = math.ceil(len(items) / size)
     vectors: list[list[float]] = []
@@ -779,6 +878,12 @@ code { font-size: 0.85em; }
 .bar { display: inline-block; width: 72px; height: 8px; background: #e4e2da;
   border-radius: 4px; overflow: hidden; vertical-align: middle; }
 .bar > span { display: block; height: 100%; background: #2f6f4f; }
+h3 { font-size: 1rem; margin: 28px 0 4px; }
+h4 { font-size: 0.95rem; margin: 20px 0 4px; }
+.answer { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid #e4e2da; }
+.answer .meta { margin-bottom: 2px; }
+details { margin: 4px 0 0; font-size: 0.875rem; }
+details summary { cursor: pointer; color: #5c5c56; }
 @media (prefers-color-scheme: dark) {
   body { color: #ecebe6; background: #17171a; }
   th { background: #232327; }
@@ -786,6 +891,8 @@ code { font-size: 0.85em; }
   .meta, .note { color: #a5a49d; }
   .lead { color: #c9c8c1; }
   .bar { background: #33333a; }
+  .answer { border-left-color: #33333a; }
+  details summary { color: #a5a49d; }
 }"""
 
 
@@ -861,6 +968,34 @@ def render_html(report: dict[str, Any]) -> str:
                     f'<p class="note">Error pertama {_esc(model)}: '
                     f"{_esc(first_error)}</p>"
                 )
+
+        questions_a = list(
+            dict.fromkeys(
+                str(row.get("question")) for row in rows_a if row.get("question")
+            )
+        )
+        answers: dict[tuple[str, str], str] = {}
+        for row in rows_a:
+            if row.get("repeat") != 1:
+                continue
+            answers.setdefault(
+                (str(row.get("model")), str(row.get("question"))),
+                str(row.get("answer") or ""),
+            )
+        if questions_a:
+            lines.append("<h3>Jawaban tiap model</h3>")
+            lines.append(
+                '<p class="note">Cuplikan 240 karakter pertama; teks utuh ada di '
+                "dalam <code>details</code>. Satu sampel ulangan pertama per model "
+                "dan pertanyaan.</p>"
+            )
+            for question in questions_a:
+                lines.append(f'<section class="answers"><h4>{_esc(question)}</h4>')
+                for model in models_a:
+                    lines.extend(
+                        _answer_block(model, answers.get((model, question), ""))
+                    )
+                lines.append("</section>")
 
     lines.append("<h2>Bagian B — model embedding</h2>")
     if not models_b:
@@ -1034,11 +1169,12 @@ def build_parser() -> argparse.ArgumentParser:
             "  python -m evals.model_compare --only a --models deepseek-v4.1-flash "
             "--repeats 1\n"
             "  python -m evals.model_compare --only b --emb-models "
-            "qwen3-embedding-8b --limit-queries 25\n"
+            "text-embedding-3-small --limit-index 100 --limit-queries 25\n"
             "\n"
-            "Run penuh butuh OPENCODE_API_KEY (chat, guardrail, embedding 8b) dan "
-            "KENARI_API_KEY/KENARI_BASE_URL (embedding 0.6b). Tidak ada kunci "
-            "yang dicetak ke stdout, JSON, atau HTML."
+            "Run penuh butuh OPENCODE_API_KEY (chat, guardrail, dan embedding 8b "
+            "bila diminta) serta KENARI_API_KEY/KENARI_BASE_URL (tiga model "
+            "embedding default). Tidak ada kunci yang dicetak ke stdout, JSON, "
+            "atau HTML."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1085,6 +1221,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="judul held-out yang dievaluasi di bagian B (default %(default)s)",
     )
     parser.add_argument(
+        "--limit-index",
+        type=int,
+        default=0,
+        metavar="N",
+        help=(
+            "pakai N judul indeks pertama di bagian B supaya smoke cepat; "
+            "0 berarti semua judul (default %(default)s)"
+        ),
+    )
+    parser.add_argument(
         "--out-dir",
         default=str(DEFAULT_OUT_DIR),
         help="direktori luaran JSON/CSV/HTML (default %(default)s)",
@@ -1124,6 +1270,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--folds harus >= 1")
     if args.limit_queries < 1:
         parser.error("--limit-queries harus >= 1")
+    if args.limit_index < 0:
+        parser.error("--limit-index harus >= 0")
 
     include_a = only in ("a", "all")
     include_b = only in ("b", "all")
@@ -1202,6 +1350,8 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(f"model-compare: {exc}")
             return 2
+        if args.limit_index:
+            index_titles = index_titles[: args.limit_index]
         rows_b: list[dict[str, Any]] = []
         summary_b: dict[str, Any] = {}
         for name in embedding_models:
@@ -1295,6 +1445,22 @@ def _first_error(rows: Iterable[dict[str, Any]], model: str) -> str:
         if row.get("model") == model and row.get("error"):
             return str(row["error"])
     return ""
+
+
+def _answer_block(model: Any, text: str) -> list[str]:
+    """One model's answer: escaped 240-char preview plus the full text."""
+    block = ['<div class="answer">', f'<p class="meta">{_esc(model)}</p>']
+    if not text.strip():
+        block.append('<p class="note">tidak ada jawaban</p>')
+        block.append("</div>")
+        return block
+    preview = text[:ANSWER_PREVIEW_CHARS]
+    marker = "…" if len(text) > ANSWER_PREVIEW_CHARS else ""
+    block.append(f"<p>{_esc(preview)}{marker}</p>")
+    body = _esc(text.replace("\r\n", "\n")).replace("\n", "<br>")
+    block.append(f"<details><summary>Teks utuh</summary><p>{body}</p></details>")
+    block.append("</div>")
+    return block
 
 
 def _csv_value(value: Any) -> str:
