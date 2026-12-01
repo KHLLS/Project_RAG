@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perbandingan model — eval offline</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0 auto; max-width: 1080px; padding: 32px 20px 64px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5; color: #1c1c1a; background: #fbfbf8; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 36px 0 4px; }
+p { margin: 0 0 12px; }
+.meta, .note { color: #5c5c56; font-size: 0.8125rem; }
+.lead { color: #3a3a35; font-size: 0.875rem; max-width: 72ch; }
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e4e2da;
+  vertical-align: middle; }
+th { font-weight: 600; background: #f2f0ea; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+code { font-size: 0.85em; }
+.bar { display: inline-block; width: 72px; height: 8px; background: #e4e2da;
+  border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.bar > span { display: block; height: 100%; background: #2f6f4f; }
+@media (prefers-color-scheme: dark) {
+  body { color: #ecebe6; background: #17171a; }
+  th { background: #232327; }
+  th, td { border-bottom-color: #33333a; }
+  .meta, .note { color: #a5a49d; }
+  .lead { color: #c9c8c1; }
+  .bar { background: #33333a; }
+}
+</style>
+</head>
+<body>
+<h1>Perbandingan model koki dan embedding</h1>
+<p class="meta">Dibuat 2026-12-01T04:47:05+00:00 · commit 298bf9f · eval offline, tanpa database.</p>
+<h2>Bagian A — model chat</h2>
+<p class="lead">Konteks dibekukan: tiga resep dari CSV yang sama untuk setiap model, dirender dengan prompt produksi. Laju lolos adalah fraksi sampel dengan verdict <code>pass</code> dari gerbang output.</p>
+<table>
+<thead><tr><th>Model</th><th>Sampel</th><th>Laju lolos</th><th>Grounded</th><th>Fabrication</th><th>Latensi rata-rata (s)</th><th>Kata rata-rata</th><th>Error</th></tr></thead>
+<tbody>
+<tr><td>deepseek-v4.1-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.91</td><td class="num">0.71</td><td class="num">3.17</td><td class="num">125.5</td><td class="num">0</td></tr>
+<tr><td>glm-5.3-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.89</td><td class="num">0.85</td><td class="num">3.69</td><td class="num">122.5</td><td class="num">0</td></tr>
+<tr><td>kimi-k3</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:100.0%"></span></span> 100.0%</td><td class="num">0.90</td><td class="num">0.85</td><td class="num">4.16</td><td class="num">119.5</td><td class="num">0</td></tr>
+<tr><td>qwen3.8-flash</td><td class="num">15</td><td class="num"><span class="bar"><span style="width:93.3%"></span></span> 93.3%</td><td class="num">0.88</td><td class="num">0.66</td><td class="num">3.64</td><td class="num">152.9</td><td class="num">0</td></tr>
+</tbody>
+</table>
+<h2>Bagian B — model embedding</h2>
+<p class="lead">Recall@5 judul held-out per lipatan seimbang. Hit bila salah satu dari lima judul terdekat punya Jaccard ≥ 0,5 terhadap judul kueri. Tidak ada database dan tidak ada retriever.</p>
+<table>
+<thead><tr><th>Model</th><th>Lipatan</th><th>Kueri</th><th>Hit</th><th>Recall@5</th></tr></thead>
+<tbody>
+<tr><td>qwen3-embedding-0.6b</td><td class="num">1</td><td class="num">20</td><td class="num">7</td><td class="num"><span class="bar"><span style="width:35.0%"></span></span> 35.0%</td></tr>
+<tr><td>qwen3-embedding-0.6b</td><td class="num">2</td><td class="num">20</td><td class="num">12</td><td class="num"><span class="bar"><span style="width:60.0%"></span></span> 60.0%</td></tr>
+<tr><td>qwen3-embedding-0.6b</td><td class="num">3</td><td class="num">20</td><td class="num">14</td><td class="num"><span class="bar"><span style="width:70.0%"></span></span> 70.0%</td></tr>
+<tr><td>qwen3-embedding-0.6b</td><td class="num">4</td><td class="num">20</td><td class="num">9</td><td class="num"><span class="bar"><span style="width:45.0%"></span></span> 45.0%</td></tr>
+<tr><td>qwen3-embedding-0.6b</td><td class="num">5</td><td class="num">20</td><td class="num">12</td><td class="num"><span class="bar"><span style="width:60.0%"></span></span> 60.0%</td></tr>
+<tr><td>bge-m3</td><td class="num">1</td><td class="num">20</td><td class="num">10</td><td class="num"><span class="bar"><span style="width:50.0%"></span></span> 50.0%</td></tr>
+<tr><td>bge-m3</td><td class="num">2</td><td class="num">20</td><td class="num">12</td><td class="num"><span class="bar"><span style="width:60.0%"></span></span> 60.0%</td></tr>
+<tr><td>bge-m3</td><td class="num">3</td><td class="num">20</td><td class="num">16</td><td class="num"><span class="bar"><span style="width:80.0%"></span></span> 80.0%</td></tr>
+<tr><td>bge-m3</td><td class="num">4</td><td class="num">20</td><td class="num">10</td><td class="num"><span class="bar"><span style="width:50.0%"></span></span> 50.0%</td></tr>
+<tr><td>bge-m3</td><td class="num">5</td><td class="num">20</td><td class="num">14</td><td class="num"><span class="bar"><span style="width:70.0%"></span></span> 70.0%</td></tr>
+</tbody>
+</table>
+<p class="note">qwen3-embedding-0.6b — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 1.58 s/batch. Recall@5 lipatan: rata-rata 0.540, min 0.350, maks 0.700, stdev 0.139.</p>
+<p class="note">bge-m3 — dimensi 1024, indeks 11094 judul, batch 176 × 64, rata-rata 0.77 s/batch. Recall@5 lipatan: rata-rata 0.620, min 0.500, maks 0.800, stdev 0.130.</p>
+</body>
+</html>
