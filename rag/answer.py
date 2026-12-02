@@ -226,6 +226,9 @@ def answer(
     expand_fn: Callable[[str], list[str]] | None = None,
     extract_ingredients_fn: Callable[[bytes, str], list[str]] | None = None,
     agent_fn: Callable[..., agent.AgentResult] | None = None,
+    model: str | None = None,
+    model_base_url: str | None = None,
+    model_api_key: str | None = None,
 ) -> Answer:
     """Answer one cooking question through the LangChain LCEL seam and System One gates.
 
@@ -311,11 +314,32 @@ def answer(
 
         def _run_agent_safe() -> tuple[agent.AgentResult | None, Answer | None]:
             try:
+                custom_cfg = None
+                if model_base_url and model_api_key:
+                    custom_cfg = client.config_module.OpenCodeConfig(
+                        base_url=model_base_url.rstrip("/"),
+                        api_key=model_api_key,
+                        model=model or client.config_module.DEFAULT_OPENCODE_MODEL,
+                    )
+                elif model_base_url or model_api_key:
+                    base_cfg = client.config_module.chef_config()
+                    custom_cfg = client.config_module.OpenCodeConfig(
+                        base_url=(model_base_url or base_cfg.base_url).rstrip("/"),
+                        api_key=model_api_key or base_cfg.api_key,
+                        model=model or base_cfg.model,
+                        session=base_cfg.session,
+                    )
+                extra_kwargs: dict[str, Any] = {}
+                if model:
+                    extra_kwargs["model"] = model
+                if custom_cfg is not None:
+                    extra_kwargs["config"] = custom_cfg
                 return (
                     run_fn(
                         text,
                         history=history,
                         last_recipe_id=target_recipe_id or last_recipe_id,
+                        **extra_kwargs,
                     ),
                     None,
                 )

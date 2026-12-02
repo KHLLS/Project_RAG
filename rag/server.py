@@ -28,6 +28,9 @@ def handle_ask(payload: dict[str, Any]) -> dict[str, Any]:
         in_conversation=bool(payload.get("in_conversation", False)),
         history=payload.get("history"),
         image=image,
+        model=payload.get("model") or None,
+        model_base_url=payload.get("model_base_url") or None,
+        model_api_key=payload.get("model_api_key") or None,
     )
     return {
         "answer": ans.answer,

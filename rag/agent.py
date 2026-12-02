@@ -156,6 +156,8 @@ def run_agent(
     chat_completion_fn: Callable[..., dict[str, Any]] | None = None,
     retrieve_fn: Callable[..., list[Any]] | None = None,
     browse_fn: Callable[[], str] | None = None,
+    model: str | None = None,
+    config: Any = None,
 ) -> AgentResult:
     """Run up to `MAX_AGENT_STEPS` tool-calling turns and return the final answer."""
     complete = chat_completion_fn or client.chat_completion
@@ -180,7 +182,13 @@ def run_agent(
 
     for _ in range(MAX_AGENT_STEPS):
         if chat_completion_fn is None:
-            reply_msg = complete(messages, tools=TOOL_SPECS, max_tokens=1024)
+            reply_msg = complete(
+                messages,
+                tools=TOOL_SPECS,
+                max_tokens=1024,
+                model=model,
+                config=config,
+            )
         else:
             reply_msg = complete(messages, tools=TOOL_SPECS)
         tool_calls = reply_msg.get("tool_calls") or []
@@ -239,7 +247,11 @@ def run_agent(
                 }
             )
 
-    final_msg = complete(messages)
+    final_msg = (
+        complete(messages, model=model, config=config)
+        if chat_completion_fn is None
+        else complete(messages)
+    )
     text = (final_msg.get("content") or "").strip() or chef.ERROR_REPLY
     context = chef.render_context(collected) if collected else "\n\n".join(extra_context)
     return AgentResult(

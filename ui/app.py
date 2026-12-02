@@ -10,6 +10,7 @@ request in `ui.state` — a plain re-run never calls it. Run with:
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import os
 import time
@@ -17,7 +18,7 @@ import time
 import httpx
 import streamlit as st
 
-from rag import answer as rag_answer, vision
+from rag import answer as rag_answer, config as rag_config, vision
 from ui import components, styles
 from ui import state as chat
 
@@ -26,6 +27,17 @@ logger = logging.getLogger(__name__)
 STATE_KEY = "chat"
 QUEUED_KEY = "queued_prompt"
 CAMERA_KEY = "camera_image"
+MODELS_KEY = "models"
+ACTIVE_MODEL_KEY = "active_model"
+COMPARE_MODE_KEY = "compare_mode"
+COMPARE_RESULTS_KEY = "compare_results"
+
+DEFAULT_MODEL_SPEC: dict[str, str] = {
+    "label": "DeepSeek V4.1 Flash (Default)",
+    "model": rag_config.DEFAULT_OPENCODE_MODEL,
+    "base_url": "",
+    "api_key": "",
+}
 
 
 def main() -> None:
@@ -40,6 +52,10 @@ def main() -> None:
     _sidebar()
 
     st.html(components.header_html())
+
+    if st.session_state.get(COMPARE_MODE_KEY):
+        _compare_view()
+        return
 
     live = _thread(state)
 
@@ -103,7 +119,48 @@ def _mime_from_name(name: str) -> str:
     return "image/jpeg"
 
 
-def _ask(query: str, last_recipe_id: str | None, *, pinned: bool = False, **kwargs):
+def _models() -> list[dict[str, str]]:
+    models = st.session_state.get(MODELS_KEY)
+    if not isinstance(models, list) or not models:
+        models = [dict(DEFAULT_MODEL_SPEC)]
+        st.session_state[MODELS_KEY] = models
+    return models
+
+
+def _active_model_spec() -> dict[str, str]:
+    models = _models()
+    chosen = st.session_state.get(ACTIVE_MODEL_KEY)
+    for item in models:
+        if item["label"] == chosen:
+            return item
+    return models[0]
+
+
+def _model_overrides(spec: dict[str, str]) -> dict[str, str]:
+    is_default = (
+        spec["model"] == rag_config.DEFAULT_OPENCODE_MODEL
+        and not spec["base_url"]
+        and not spec["api_key"]
+    )
+    if is_default:
+        return {}
+    out: dict[str, str] = {"model": spec["model"]}
+    if spec["base_url"]:
+        out["model_base_url"] = spec["base_url"]
+    if spec["api_key"]:
+        out["model_api_key"] = spec["api_key"]
+    return out
+
+
+def _ask(
+    query: str,
+    last_recipe_id: str | None,
+    *,
+    pinned: bool = False,
+    model_spec: dict[str, str] | None = None,
+    **kwargs,
+):
+    overrides = _model_overrides(model_spec or _active_model_spec())
     backend_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
     if backend_url:
         payload: dict[str, object] = {
@@ -112,6 +169,7 @@ def _ask(query: str, last_recipe_id: str | None, *, pinned: bool = False, **kwar
             "pinned_recipe_id": last_recipe_id if pinned else None,
             "in_conversation": bool(kwargs.get("in_conversation", False)),
             "history": kwargs.get("history"),
+            **overrides,
         }
         image = kwargs.get("image")
         if image is not None:
@@ -137,8 +195,8 @@ def _ask(query: str, last_recipe_id: str | None, *, pinned: bool = False, **kwar
             discovery=bool(data.get("discovery", False)),
         )
     if pinned:
-        return rag_answer.answer(query, pinned_recipe_id=last_recipe_id, **kwargs)
-    return rag_answer.answer(query, last_recipe_id=last_recipe_id, **kwargs)
+        return rag_answer.answer(query, pinned_recipe_id=last_recipe_id, **overrides, **kwargs)
+    return rag_answer.answer(query, last_recipe_id=last_recipe_id, **overrides, **kwargs)
 
 
 def _state() -> chat.ChatState:
@@ -166,7 +224,179 @@ def _sidebar() -> None:
                     getattr(snap, "type", None) or "image/jpeg",
                 )
                 st.rerun()
+        models = _models()
+        labels = [m["label"] for m in models]
+        pending_model = st.session_state.pop("pending_active_model", None)
+        if pending_model in labels:
+            st.session_state[ACTIVE_MODEL_KEY] = pending_model
+        elif st.session_state.get(ACTIVE_MODEL_KEY) not in labels:
+            st.session_state[ACTIVE_MODEL_KEY] = labels[0]
+        st.selectbox("Model aktif", options=labels, key=ACTIVE_MODEL_KEY)
+        with st.popover("Tambah / Kelola Model"):
+            new_model = st.text_input(
+                "Model ID",
+                placeholder="mis. glm-5, gpt-4o-mini",
+                key="new_model_id",
+            )
+            new_label = st.text_input(
+                "Nama tampilan (opsional)",
+                placeholder="mis. GLM-5",
+                key="new_model_label",
+            )
+            new_url = st.text_input(
+                "Base URL (opsional)",
+                placeholder="Kosongkan = OpenCode Go",
+                key="new_model_url",
+            )
+            new_key = st.text_input(
+                "API Key (opsional)",
+                type="password",
+                placeholder="Kosongkan = OPENCODE_API_KEY",
+                key="new_model_key",
+            )
+            if st.button("Simpan Model", key="add_model_btn", use_container_width=True):
+                mid = new_model.strip()
+                if not mid:
+                    st.warning("Model ID wajib diisi.")
+                else:
+                    label = new_label.strip() or mid
+                    if label in labels:
+                        st.warning(f"Model '{label}' sudah ada.")
+                    else:
+                        models.append(
+                            {
+                                "label": label,
+                                "model": mid,
+                                "base_url": new_url.strip(),
+                                "api_key": new_key.strip(),
+                            }
+                        )
+                        st.session_state["pending_active_model"] = label
+                        st.rerun()
+            if len(models) > 1:
+                st.divider()
+                st.caption("Model tambahan:")
+                for idx, item in enumerate(models[1:], start=1):
+                    col_name, col_del = st.columns([3, 1])
+                    col_name.caption(f"{item['label']} (`{item['model']}`)")
+                    if col_del.button("Hapus", key=f"del_model_{idx}"):
+                        removed = models.pop(idx)
+                        if st.session_state.get(ACTIVE_MODEL_KEY) == removed["label"]:
+                            st.session_state["pending_active_model"] = models[0]["label"]
+                        st.rerun()
+        st.toggle("Bandingkan Model", key=COMPARE_MODE_KEY)
         st.html(components.side_note_html())
+
+
+def _run_one_compare(prompt: str, spec: dict[str, str]) -> dict[str, object]:
+    started = time.perf_counter()
+    try:
+        ans = _ask(prompt, None, model_spec=spec)
+        elapsed = round(time.perf_counter() - started, 2)
+        return {
+            "label": spec["label"],
+            "model": spec["model"],
+            "latency_s": elapsed,
+            "words": len((ans.answer or "").split()),
+            "sources": list(ans.sources),
+            "route": ans.route,
+            "answer": ans.answer,
+            "error": "",
+        }
+    except Exception as exc:
+        elapsed = round(time.perf_counter() - started, 2)
+        return {
+            "label": spec["label"],
+            "model": spec["model"],
+            "latency_s": elapsed,
+            "words": 0,
+            "sources": [],
+            "route": "error",
+            "answer": "",
+            "error": str(exc),
+        }
+
+
+def _compare_view() -> None:
+    st.subheader("Bandingkan Hasil Antar Model")
+    models = _models()
+    by_label = {m["label"]: m for m in models}
+    labels = list(by_label.keys())
+    if len(labels) < 2:
+        st.info(
+            "Tambahkan minimal 1 model lain di sidebar → **Tambah / Kelola Model** "
+            "untuk membandingkan hasil secara berdampingan."
+        )
+    selected = st.multiselect(
+        "Pilih model",
+        options=labels,
+        default=labels[:2],
+        key="compare_selected",
+    )
+    prompt = st.text_input(
+        "Pertanyaan resep untuk diuji",
+        placeholder="Contoh: Resep rendang daging sapi",
+        key="compare_prompt",
+    )
+    if st.button(
+        "Jalankan Perbandingan",
+        key="run_compare_btn",
+        type="primary",
+        disabled=not selected or not prompt.strip(),
+    ):
+        specs = [by_label[name] for name in selected if name in by_label]
+        with st.spinner(f"Menjalankan {len(specs)} model secara paralel..."):
+            with ThreadPoolExecutor(max_workers=len(specs)) as pool:
+                rows = list(pool.map(lambda s: _run_one_compare(prompt.strip(), s), specs))
+        history = st.session_state.setdefault(COMPARE_RESULTS_KEY, [])
+        history.insert(0, {"prompt": prompt.strip(), "rows": rows})
+
+    runs = st.session_state.get(COMPARE_RESULTS_KEY) or []
+    for run_idx, run in enumerate(runs):
+        rows = run["rows"]
+        if not rows:
+            continue
+        ok_rows = [r for r in rows if not r["error"]]
+        fastest = min((r["latency_s"] for r in ok_rows), default=None)
+        header = f"Prompt: {run['prompt']}"
+        container = st.container() if run_idx == 0 else st.expander(header, expanded=False)
+        with container:
+            if run_idx == 0:
+                st.markdown(f"**{header}**")
+            table = [
+                {
+                    "Model": f"{r['label']} (Tercepat)"
+                    if fastest is not None and r["latency_s"] == fastest and not r["error"]
+                    else r["label"],
+                    "Model ID": r["model"],
+                    "Latency (s)": r["latency_s"],
+                    "Kata": r["words"],
+                    "Sumber": len(r["sources"]),
+                    "Route": r["route"],
+                }
+                for r in rows
+            ]
+            st.dataframe(table, use_container_width=True, hide_index=True)
+            cols = st.columns(len(rows))
+            for col, r in zip(cols, rows):
+                with col:
+                    with st.container(border=True):
+                        st.markdown(f"**{r['label']}**")
+                        st.caption(
+                            f"⏱ {r['latency_s']}s · {r['words']} kata · "
+                            f"{len(r['sources'])} sumber · `{r['route']}`"
+                        )
+                        if r["error"]:
+                            st.error(r["error"])
+                        else:
+                            st.markdown(r["answer"])
+                            if r["sources"]:
+                                st.caption("Sumber:")
+                                for src in r["sources"]:
+                                    if getattr(src, "source_url", ""):
+                                        st.markdown(f"- [{src.title}]({src.source_url})")
+                                    else:
+                                        st.markdown(f"- {src.title}")
 
 
 def _thread(state: chat.ChatState):
