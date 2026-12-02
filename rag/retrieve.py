@@ -9,7 +9,7 @@ from typing import Any, Iterable
 
 from db.ingest.chunk import normalize_title
 
-from . import db, embed
+from . import db, embed, sqlite_store
 
 CHUNK_LIMIT = 12
 RECIPE_LIMIT = 3
@@ -193,6 +193,15 @@ def retrieve(
     lexical_weight: float = LEXICAL_WEIGHT,
     extra_queries: Iterable[str] | None = None,
 ) -> list[Recipe]:
+    if conn is None and sqlite_store.is_active():
+        return _retrieve_sqlite(
+            query,
+            recipe_id=recipe_id,
+            limit=limit,
+            vector_weight=vector_weight,
+            lexical_weight=lexical_weight,
+            extra_queries=extra_queries,
+        )
     if conn is None:
         with db.borrow_connection() as shared:
             return retrieve(
@@ -238,6 +247,122 @@ def retrieve(
         replace(recipe, chunks=fetched.get(recipe.recipe_id, recipe.chunks))
         for recipe in top
     ]
+
+
+def _retrieve_sqlite(
+    query: str,
+    *,
+    recipe_id: str | None,
+    limit: int,
+    vector_weight: float,
+    lexical_weight: float,
+    extra_queries: Iterable[str] | None,
+) -> list[Recipe]:
+    sconn = sqlite_store.connect()
+    try:
+        if recipe_id:
+            rows = _sqlite_fetch_chunks(sconn, [recipe_id])
+            if rows:
+                return _recipes_from_rows(rows, limit=1)
+        extra = [item.strip() for item in (extra_queries or ()) if item and item.strip()]
+        if extra:
+            queries = [*extra, query]
+            vectors = _embed_queries(queries)
+            ranked = [
+                group_recipes(
+                    _sqlite_search(
+                        sconn,
+                        vec,
+                        q,
+                        CHUNK_LIMIT,
+                        vector_weight=vector_weight,
+                        lexical_weight=lexical_weight,
+                    ),
+                    limit,
+                )
+                for q, vec in zip(queries, vectors)
+            ]
+            top = _interleave(ranked, limit)
+        else:
+            vector = _embed_query(query)
+            hits = _sqlite_search(
+                sconn,
+                vector,
+                query,
+                CHUNK_LIMIT,
+                vector_weight=vector_weight,
+                lexical_weight=lexical_weight,
+            )
+            top = group_recipes(hits, limit)
+        if not top:
+            return []
+        fetched = _by_recipe(_sqlite_fetch_chunks(sconn, [r.recipe_id for r in top]))
+        return [
+            replace(recipe, chunks=fetched.get(recipe.recipe_id, recipe.chunks))
+            for recipe in top
+        ]
+    finally:
+        sconn.close()
+
+
+def _sqlite_search(
+    sconn: Any,
+    vector: list[float],
+    query: str,
+    limit: int,
+    *,
+    vector_weight: float,
+    lexical_weight: float,
+) -> list[dict[str, Any]]:
+    pool = max(limit * 4, 40)
+    vec_rows = sqlite_store.search_vector(sconn, vector, pool) if vector_weight > 0 else []
+    fts_rows = sqlite_store.search_fts(sconn, query, pool) if lexical_weight > 0 else []
+    scores: dict[tuple[str, str, int], float] = {}
+    distances: dict[tuple[str, str, int], float] = {}
+    meta: dict[tuple[str, str, int], tuple[Any, ...]] = {}
+    for idx, row in enumerate(vec_rows):
+        key = (row[0], row[3], hash(row[4]))
+        scores[key] = scores.get(key, 0.0) + vector_weight / (60 + idx + 1)
+        distances[key] = float(row[7])
+        meta.setdefault(key, row)
+    for idx, row in enumerate(fts_rows):
+        key = (row[0], row[3], hash(row[4]))
+        scores[key] = scores.get(key, 0.0) + lexical_weight / (60 + idx + 1)
+        distances.setdefault(key, 1.0)
+        meta.setdefault(key, row)
+    ranked_keys = sorted(scores, key=lambda k: (-scores[k], distances[k]))[:limit]
+    return [
+        {
+            "recipe_id": meta[k][0],
+            "category": meta[k][1],
+            "title": meta[k][2],
+            "chunk_type": meta[k][3],
+            "content": meta[k][4],
+            "source_url": meta[k][5],
+            "loves": meta[k][6],
+            "distance": distances[k],
+            "score": scores[k],
+        }
+        for k in ranked_keys
+    ]
+
+
+def _sqlite_fetch_chunks(sconn: Any, recipe_ids: list[str]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for rid in recipe_ids:
+        for r in sqlite_store.fetch_recipe(sconn, rid):
+            rows.append(
+                {
+                    "recipe_id": r[0],
+                    "category": r[1],
+                    "title": r[2],
+                    "chunk_type": r[3],
+                    "content": r[4],
+                    "source_url": r[5],
+                    "loves": r[6],
+                }
+            )
+    return rows
 
 
 def _search_many(

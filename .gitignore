@@ -1,4 +1,5 @@
 data/raw/
+data/recipes.db*
 .env
 __pycache__/
 *.pyc

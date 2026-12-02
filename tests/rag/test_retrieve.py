@@ -946,6 +946,7 @@ def test_answer_turns_incomplete_index_into_error_route(monkeypatch):
         def close(self):
             pass
 
+    monkeypatch.setenv("RAG_STORE", "postgres")
     monkeypatch.setattr(retrieve_module.db, "connect", lambda: StubConn())
     monkeypatch.setattr(retrieve_module.embed, "count_pending", lambda conn: pending)
 

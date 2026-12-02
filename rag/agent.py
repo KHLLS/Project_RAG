@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from prompts import chef
 
-from . import client, db, retrieve as retrieve_module
+from . import client, db, retrieve as retrieve_module, sqlite_store
 
 logger = logging.getLogger(__name__)
 
@@ -113,12 +113,15 @@ class AgentResult:
 
 def browse_collection() -> str:
     """Return available recipe categories with one popular example each."""
-    with db.connect() as conn:
-        rows = conn.execute(
-            "SELECT DISTINCT ON (category) category, title "
-            "FROM chunks WHERE loves >= 5 "
-            "ORDER BY category, loves DESC"
-        ).fetchall()
+    if sqlite_store.is_active():
+        rows = sqlite_store.browse_categories()
+    else:
+        with db.connect() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT ON (category) category, title "
+                "FROM chunks WHERE loves >= 5 "
+                "ORDER BY category, loves DESC"
+            ).fetchall()
     if not rows:
         return "Koleksi resep belum tersedia."
     lines = [f"- {cat}: misalnya {title}" for cat, title in rows]

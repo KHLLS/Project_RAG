@@ -3,3 +3,4 @@ streamlit>=1.67
 pytest
 langchain-core
 httpx
+sqlite-vec
