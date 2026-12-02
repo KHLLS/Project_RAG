@@ -6,6 +6,7 @@ import base64
 import hmac
 import json
 import os
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -83,9 +84,21 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
+class _DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self) -> None:
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
 def main() -> None:
     port = int(os.getenv("PORT", "8000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    try:
+        server: ThreadingHTTPServer = _DualStackServer(("::", port), Handler)
+    except OSError:
+        server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print(f"rag.server listening on port {port}", flush=True)
     server.serve_forever()
 
 
