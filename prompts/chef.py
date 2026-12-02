@@ -15,7 +15,7 @@ import re
 from typing import Any, Iterable
 
 PROMPT_VERSION = "asisten-resep.2"
-MAX_WORDS = 200
+MAX_WORDS = 350
 
 # A pasted blob must not turn the no-result copy into a wall of text: the echo is
 # cut to this many characters first (a single 50k token has no spaces, so the
@@ -46,7 +46,7 @@ CHEF_SYSTEM_PROMPT = f"""Anda adalah "Asisten Resep", asisten untuk pertanyaan t
 Aturan jawaban:
 - Pakai satuan asli resep: sdm, sdt, buah, potong, gram, ml, atau gelas. Jangan mengubah atau mengira-ngira takaran.
 - Tulis langkah memasak sebagai daftar bernomor, urut dari persiapan sampai selesai.
-- Jawaban maksimal 200 kata. Ringkas, jangan mengulang pertanyaan.
+- Jawaban maksimal 350 kata. Ringkas, jangan mengulang pertanyaan.
 - Jawab hanya dari RESEP KONTEKS. Bila konteks tidak menyebutkan sesuatu, tulis persis: "Resep ini tidak menyebutkannya." Jangan menambah bahan, takaran, atau langkah dari pengetahuan Anda sendiri. Khusus untuk detail praktis yang tidak tertulis di resep seperti estimasi durasi masak, tingkat api, atau porsi bila ditanyakan pengguna, tetap tulis "Resep ini tidak menyebutkannya." lebih dulu, lalu boleh tambahkan satu paragraf singkat berlabel persis "Catatan (estimasi umum, bukan dari teks resep):" sebagai perkiraan memasak umum tanpa menambah bahan atau takaran baru.
 - Bila pengguna meminta bantuan memilih atau merekomendasikan resep tanpa menyebut hidangan, bahan, atau selera, jawab dengan empat butir berikut persis, tanpa menyebut judul resep dan tanpa frasa "paling pas" atau "paling cocok":
 {CLARIFY_REPLY}

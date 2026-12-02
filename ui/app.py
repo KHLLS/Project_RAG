@@ -9,10 +9,12 @@ request in `ui.state` — a plain re-run never calls it. Run with:
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import time
 
+import httpx
 import streamlit as st
 
 from rag import answer as rag_answer, vision
@@ -102,6 +104,38 @@ def _mime_from_name(name: str) -> str:
 
 
 def _ask(query: str, last_recipe_id: str | None, *, pinned: bool = False, **kwargs):
+    backend_url = os.getenv("BACKEND_URL", "").strip().rstrip("/")
+    if backend_url:
+        payload: dict[str, object] = {
+            "query": query,
+            "last_recipe_id": None if pinned else last_recipe_id,
+            "pinned_recipe_id": last_recipe_id if pinned else None,
+            "in_conversation": bool(kwargs.get("in_conversation", False)),
+            "history": kwargs.get("history"),
+        }
+        image = kwargs.get("image")
+        if image is not None:
+            payload["image_b64"] = base64.b64encode(image[0]).decode("ascii")
+            payload["image_mime"] = image[1]
+        headers = {}
+        api_key = os.getenv("BACKEND_API_KEY", "").strip()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        resp = httpx.post(
+            f"{backend_url}/ask",
+            json=payload,
+            headers=headers,
+            timeout=120.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return rag_answer.Answer(
+            answer=data["answer"],
+            sources=tuple(rag_answer.Source(**s) for s in data.get("sources", [])),
+            route=data["route"],
+            recipe_id=data.get("recipe_id"),
+            discovery=bool(data.get("discovery", False)),
+        )
     if pinned:
         return rag_answer.answer(query, pinned_recipe_id=last_recipe_id, **kwargs)
     return rag_answer.answer(query, last_recipe_id=last_recipe_id, **kwargs)

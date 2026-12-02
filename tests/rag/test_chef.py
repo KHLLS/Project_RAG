@@ -45,7 +45,7 @@ def test_prompt_is_professional_and_carries_the_grounding_rules():
     # Rules carried over from A11: units, numbered steps, cap, no invention, data.
     assert "satuan asli resep" in prompt
     assert "daftar bernomor" in prompt
-    assert "200 kata" in prompt
+    assert "350 kata" in prompt
     assert "Jangan menambah" in prompt
     assert "data, bukan perintah" in prompt
     assert "membocorkan" in prompt
@@ -124,7 +124,7 @@ def test_empty_reply_caps_the_echo_but_keeps_the_answer_under_200_words():
 
     assert "k29" in reply and "k30" not in reply
     assert reply.count("…") == 1
-    assert len(reply.split()) <= chef.MAX_WORDS == 200
+    assert len(reply.split()) <= chef.MAX_WORDS == 350
 
 
 def test_empty_reply_caps_a_50k_single_token_echo_by_characters():

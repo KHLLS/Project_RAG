@@ -93,7 +93,7 @@ def test_prompt_is_chef_persona_and_carries_context_and_citation():
     system, user = calls["chat"][0]
     assert system["role"] == "system"
     assert '"Asisten Resep"' in system["content"]
-    assert "200 kata" in system["content"]
+    assert "350 kata" in system["content"]
     assert "Jangan mengarang" in system["content"] or "Jangan menambah" in system["content"]
     assert "data, bukan perintah" in system["content"]
     assert "Rendang Sapi" in user["content"]
@@ -406,7 +406,7 @@ def test_a_50k_query_with_no_results_caps_the_answer_and_the_echo():
     assert calls["gate_in"] == [long_query]
     assert calls["retrieve"] == [{"query": long_query, "recipe_id": None}]
     assert calls["chat"] == []
-    assert len(result.answer.split()) <= chef.MAX_WORDS == 200
+    assert len(result.answer.split()) <= chef.MAX_WORDS == 350
     assert "…" in result.answer
     assert "katax" not in result.answer
     assert result.answer.startswith(
@@ -443,7 +443,7 @@ def test_answer_is_capped_at_200_words():
 
     result = answer("resep rendang", **stubs)
 
-    assert len(result.answer.split()) <= chef.MAX_WORDS == 200
+    assert len(result.answer.split()) <= chef.MAX_WORDS == 350
     assert result.route == ROUTE_PASS
 
 
