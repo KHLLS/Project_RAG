@@ -119,11 +119,19 @@ def test_agent_forces_final_answer_without_tools_after_max_steps():
 
 def test_scale_ingredients_and_agent_tool():
     out = agent.scale_ingredients(
-        5, ["1 kg daging sapi", "1/2 sdt merica", "2-3 lembar daun salam", "garam secukupnya"]
+        5,
+        [
+            "1 kg daging sapi",
+            "2 btg serai",
+            "2 bungkus bumbu instan",
+            "1 liter santan",
+            "garam secukupnya",
+        ],
     )
     assert "5 kg daging sapi" in out
-    assert "2,5 sdt merica" in out
-    assert "10-15 lembar daun salam" in out
+    assert "6,8 btg serai" in out
+    assert "6,8 bungkus bumbu instan" in out
+    assert "4 liter santan" in out
     assert "garam secukupnya" in out
 
     calls = []
@@ -146,11 +154,11 @@ def test_scale_ingredients_and_agent_tool():
                     }
                 ],
             }
-        return {"content": "Estimasi untuk 5 kg daging: 10 bungkus bumbu instan."}
+        return {"content": "Estimasi untuk 5 kg daging: sekitar 6,8 bungkus bumbu instan."}
 
     result = agent.run_agent(
         "kalau 5 kg daging berapa bumbunya?",
         chat_completion_fn=fake_complete,
     )
-    assert "10 bungkus bumbu instan" in result.context
-    assert "10 bungkus" in result.answer
+    assert "6,8 bungkus bumbu instan" in result.context
+    assert "6,8 bungkus" in result.answer

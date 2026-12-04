@@ -46,7 +46,9 @@ AGENT_SYSTEM_PROMPT = (
     "- Bahan, takaran, dan langkah resep HARUS berasal dari hasil tool. Jangan "
     "mengarang bahan baru. Bila pengguna meminta penyesuaian porsi/berat "
     "bahan (mis. 5 kg dari resep 1 kg), panggil `hitung_skala_takaran` memakai "
-    "daftar bahan dari hasil tool lalu jelaskan sebagai estimasi proporsional.\n"
+    "daftar bahan dari hasil tool lalu ikuti angka hasil tool (yang sudah "
+    "membedakan bahan utama linear vs aromatik/bumbu instan/cairan non-linear) "
+    "sebagai estimasi praktis.\n"
     "- Bila hasil tool tidak menyebut suatu "
     'detail, tulis "Resep ini tidak menyebutkannya." Khusus estimasi praktis '
     "(durasi, tingkat api, porsi) bila ditanya, tulis kalimat itu dulu lalu "
@@ -179,6 +181,14 @@ def _parse_args(raw: Any) -> dict[str, Any]:
 
 
 _QTY_PATTERN = re.compile(r"(?<!\w)(\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)")
+_AROMATIC_OR_SEASONING = (
+    "serai", "serei", "daun jeruk", "daun salam", "daun kunyit", "kunyit",
+    "lengkuas", "laos", "jahe", "kayu manis", "cengkeh", "kapulaga",
+    "bunga lawang", "pekak", "ketumbar", "pala", "merica", "lada", "jintan",
+    "garam", "gula", "kaldu", "penyedap", "micin", "msg", "bumbu instan",
+    "bumbu jadi", "terasi", "asam",
+)
+_LIQUIDS = ("santan", "air", "kuah", "minyak", "kaldu cair")
 
 
 def _format_qty(value: float) -> str:
@@ -188,27 +198,47 @@ def _format_qty(value: float) -> str:
     return f"{rounded:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+def _effective_factor(line: str, faktor: float) -> tuple[float, str]:
+    lower = line.lower()
+    if faktor >= 2:
+        if any(k in lower for k in _AROMATIC_OR_SEASONING):
+            eff = 1.0 + (faktor - 1.0) * 0.6
+            return eff, "skala aromatik/bumbu non-linear (~60% pengali)"
+        if faktor >= 3 and any(k in lower for k in _LIQUIDS):
+            eff = 1.0 + (faktor - 1.0) * 0.75
+            return eff, "skala cairan non-linear (~75% pengali)"
+    return faktor, ""
+
+
 def scale_ingredients(faktor: float, takaran: list[str]) -> str:
-    """Scale numeric quantities in ingredient lines by `faktor` deterministically."""
+    """Scale recipe quantities using culinary-aware linear and sub-linear tiers."""
     if faktor <= 0 or faktor > 100:
         return "Faktor skala harus di antara 0 dan 100."
     items = [str(line).strip() for line in takaran if str(line).strip()]
     if not items:
         return "Daftar takaran kosong."
 
-    def _mul(match: re.Match[str]) -> str:
-        raw = match.group(1)
-        if "/" in raw:
-            num, _, den = raw.partition("/")
-            val = float(num.strip()) / float(den.strip())
-        else:
-            val = float(raw.replace(",", "."))
-        return _format_qty(val * faktor)
+    scaled: list[str] = []
+    for line in items:
+        eff, note = _effective_factor(line, faktor)
 
-    scaled = [f"- {_QTY_PATTERN.sub(_mul, line)}" for line in items]
+        def _mul(match: re.Match[str]) -> str:
+            raw = match.group(1)
+            if "/" in raw:
+                num, _, den = raw.partition("/")
+                val = float(num.strip()) / float(den.strip())
+            else:
+                val = float(raw.replace(",", "."))
+            return _format_qty(val * eff)
+
+        converted = _QTY_PATTERN.sub(_mul, line)
+        suffix = f" ({note})" if note else ""
+        scaled.append(f"- {converted}{suffix}")
+
     return (
-        f"Hasil skala x{_format_qty(faktor)} (estimasi proporsional — garam, cabai, "
-        "dan waktu masak sesuaikan selera/alat):\n" + "\n".join(scaled)
+        f"Hasil skala kuliner untuk target x{_format_qty(faktor)} "
+        "(estimasi — bahan utama linear, aromatik/bumbu & cairan diturunkan agar tidak "
+        "overpower/keasinan; koreksi rasa saat memasak):\n" + "\n".join(scaled)
     )
 
 
