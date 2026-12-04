@@ -286,7 +286,7 @@ def answer(
             text = (
                 f"{text} (bahan dari foto: {joined})"
                 if text
-                else f"Rekomendasi masakan dari bahan: {joined}"
+                else f"Rekomendasi masakan hanya dengan bahan dari foto: {joined}"
             )
 
     if needs_clarification(text):
