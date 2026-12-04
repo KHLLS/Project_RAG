@@ -13,7 +13,13 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 import logging
 import os
+from pathlib import Path
+import sys
 import time
+
+_ROOT = str(Path(__file__).resolve().parent.parent)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 import httpx
 import streamlit as st
