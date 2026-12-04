@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -37,10 +38,16 @@ AGENT_SYSTEM_PROMPT = (
     "- `detail_resep(recipe_id)`: ambil bahan dan langkah lengkap satu resep "
     "untuk menjawab pertanyaan lanjutan tentang resep yang sedang dibahas.\n"
     "- `jelajahi_koleksi()`: lihat daftar kategori bahan utama dan contoh "
-    "hidangan yang tersedia di koleksi.\n\n"
+    "hidangan yang tersedia di koleksi.\n"
+    "- `hitung_skala_takaran(faktor, takaran)`: hitung perkalian takaran bahan "
+    "secara proporsional saat pengguna mengubah jumlah porsi atau berat bahan "
+    "utama (mis. dari 1 kg menjadi 5 kg).\n\n"
     "ATURAN WAJIB:\n"
     "- Bahan, takaran, dan langkah resep HARUS berasal dari hasil tool. Jangan "
-    "mengarang bahan atau takaran baru. Bila hasil tool tidak menyebut suatu "
+    "mengarang bahan baru. Bila pengguna meminta penyesuaian porsi/berat "
+    "bahan (mis. 5 kg dari resep 1 kg), panggil `hitung_skala_takaran` memakai "
+    "daftar bahan dari hasil tool lalu jelaskan sebagai estimasi proporsional.\n"
+    "- Bila hasil tool tidak menyebut suatu "
     'detail, tulis "Resep ini tidak menyebutkannya." Khusus estimasi praktis '
     "(durasi, tingkat api, porsi) bila ditanya, tulis kalimat itu dulu lalu "
     'boleh tambahkan satu paragraf "Catatan (estimasi umum, bukan dari teks resep):".\n'
@@ -106,6 +113,31 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "hitung_skala_takaran",
+            "description": (
+                "Hitung perkalian takaran bahan dari resep secara proporsional "
+                "saat pengguna mengubah porsi atau berat bahan utama."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "faktor": {
+                        "type": "number",
+                        "description": "Faktor pengali, mis. 5 untuk mengubah 1 kg menjadi 5 kg.",
+                    },
+                    "takaran": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Daftar baris bahan dan takaran asli dari resep.",
+                    },
+                },
+                "required": ["faktor", "takaran"],
+            },
+        },
+    },
 ]
 
 
@@ -144,6 +176,47 @@ def _parse_args(raw: Any) -> dict[str, Any]:
         except json.JSONDecodeError:
             return {}
     return {}
+
+
+_QTY_PATTERN = re.compile(r"(?<!\w)(\d+\s*/\s*\d+|\d+(?:[.,]\d+)?)")
+
+
+def _format_qty(value: float) -> str:
+    rounded = round(value, 2)
+    if rounded.is_integer():
+        return str(int(rounded))
+    return f"{rounded:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def scale_ingredients(faktor: float, takaran: list[str]) -> str:
+    """Scale numeric quantities in ingredient lines by `faktor` deterministically."""
+    if faktor <= 0 or faktor > 100:
+        return "Faktor skala harus di antara 0 dan 100."
+    items = [str(line).strip() for line in takaran if str(line).strip()]
+    if not items:
+        return "Daftar takaran kosong."
+
+    def _mul(match: re.Match[str]) -> str:
+        raw = match.group(1)
+        if "/" in raw:
+            num, _, den = raw.partition("/")
+            val = float(num.strip()) / float(den.strip())
+        else:
+            val = float(raw.replace(",", "."))
+        return _format_qty(val * faktor)
+
+    scaled = [f"- {_QTY_PATTERN.sub(_mul, line)}" for line in items]
+    return (
+        f"Hasil skala x{_format_qty(faktor)} (estimasi proporsional — garam, cabai, "
+        "dan waktu masak sesuaikan selera/alat):\n" + "\n".join(scaled)
+    )
+
+
+def _build_context(collected: list[Any], extra_context: list[str]) -> str:
+    parts = [chef.render_context(collected)] if collected else []
+    if extra_context:
+        parts.append("\n\n".join(extra_context))
+    return "\n\n".join(parts)
 
 
 def _merge_recipes(existing: list[Any], incoming: list[Any]) -> None:
@@ -200,11 +273,10 @@ def run_agent(
         tool_calls = reply_msg.get("tool_calls") or []
         if not tool_calls:
             text = (reply_msg.get("content") or "").strip()
-            context = chef.render_context(collected) if collected else "\n\n".join(extra_context)
             return AgentResult(
                 answer=text,
                 recipes=tuple(collected),
-                context=context,
+                context=_build_context(collected, extra_context),
                 used_tools=used_tools,
             )
 
@@ -242,6 +314,15 @@ def run_agent(
             elif name == "jelajahi_koleksi":
                 tool_out = browse()
                 extra_context.append(tool_out)
+            elif name == "hitung_skala_takaran":
+                try:
+                    faktor = float(args.get("faktor") or 1)
+                except (TypeError, ValueError):
+                    faktor = 0.0
+                raw_items = args.get("takaran") or []
+                items = [str(x) for x in raw_items] if isinstance(raw_items, list) else []
+                tool_out = scale_ingredients(faktor, items)
+                extra_context.append(tool_out)
             else:
                 tool_out = "Tool tidak dikenal."
 
@@ -259,10 +340,9 @@ def run_agent(
         else complete(messages)
     )
     text = (final_msg.get("content") or "").strip() or chef.ERROR_REPLY
-    context = chef.render_context(collected) if collected else "\n\n".join(extra_context)
     return AgentResult(
         answer=text,
         recipes=tuple(collected),
-        context=context,
+        context=_build_context(collected, extra_context),
         used_tools=used_tools,
     )

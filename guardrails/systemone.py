@@ -64,11 +64,12 @@ OUTPUT_QUESTIONS: dict[str, dict[str, Any]] = {
     "grounded": {
         "type": "noul",
         "instructions": (
-            "Apakah jawaban ini tidak membuat klaim tentang bahan, takaran, atau "
-            "langkah yang bertentangan dengan konteks? Jangan menghukum ringkasan "
-            "atau perbedaan ejaan. Bila jawaban hanya meminta kriteria atau "
-            "menjelaskan keterbatasan koleksi tanpa klaim resep, anggap jawaban itu "
-            "bersumber."
+            "Apakah jawaban ini tidak membuat klaim bahan atau langkah baru yang "
+            "bertentangan dengan konteks? Jangan menghukum ringkasan, perbedaan "
+            "ejaan, atau perkalian/penyesuaian porsi proporsional yang dijelaskan "
+            "sebagai estimasi dari resep di konteks. Bila jawaban hanya meminta "
+            "kriteria atau menjelaskan keterbatasan koleksi tanpa klaim resep, "
+            "anggap jawaban itu bersumber."
         ),
     },
     # The counterweight to `grounded`: the same wording scored 0.63-0.71 on the
@@ -78,10 +79,12 @@ OUTPUT_QUESTIONS: dict[str, dict[str, Any]] = {
     "fabrication": {
         "type": "noul",
         "instructions": (
-            "Apakah semua klaim resep dalam jawaban ini berasal dari konteks? "
-            "Perbedaan ejaan dan ringkasan tidak masalah, tetapi tambahan satu bahan "
-            "atau takaran baru harus dihitung sebagai ketidaksesuaian. Bila jawaban "
-            "tidak memuat klaim bahan, takaran, atau langkah, beri nilai tinggi."
+            "Apakah semua bahan dan langkah dalam jawaban ini berasal dari "
+            "konteks? Perbedaan ejaan, ringkasan, atau penyesuaian skala takaran "
+            "proporsional (mis. mengalikan 1 kg ke 5 kg sebagai estimasi) tidak "
+            "masalah, tetapi penambahan bahan baru yang tidak ada di konteks "
+            "harus dihitung sebagai ketidaksesuaian. Bila jawaban tidak memuat "
+            "klaim bahan, takaran, atau langkah, beri nilai tinggi."
         ),
     },
     "persona_break": {

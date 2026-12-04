@@ -115,3 +115,42 @@ def test_agent_forces_final_answer_without_tools_after_max_steps():
     assert len(calls) == agent.MAX_AGENT_STEPS + 1
     assert calls[-1] is None
     assert "ringkasan koleksi" in result.answer
+
+
+def test_scale_ingredients_and_agent_tool():
+    out = agent.scale_ingredients(
+        5, ["1 kg daging sapi", "1/2 sdt merica", "2-3 lembar daun salam", "garam secukupnya"]
+    )
+    assert "5 kg daging sapi" in out
+    assert "2,5 sdt merica" in out
+    assert "10-15 lembar daun salam" in out
+    assert "garam secukupnya" in out
+
+    calls = []
+
+    def fake_complete(messages, tools=None):
+        calls.append(messages)
+        if len(calls) == 1:
+            return {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_s",
+                        "type": "function",
+                        "function": {
+                            "name": "hitung_skala_takaran",
+                            "arguments": json.dumps(
+                                {"faktor": 5, "takaran": ["1 kg daging", "2 bungkus bumbu instan"]}
+                            ),
+                        },
+                    }
+                ],
+            }
+        return {"content": "Estimasi untuk 5 kg daging: 10 bungkus bumbu instan."}
+
+    result = agent.run_agent(
+        "kalau 5 kg daging berapa bumbunya?",
+        chat_completion_fn=fake_complete,
+    )
+    assert "10 bungkus bumbu instan" in result.context
+    assert "10 bungkus" in result.answer
