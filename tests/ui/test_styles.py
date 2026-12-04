@@ -91,8 +91,8 @@ def test_streamlit_theme_matches_the_tokens():
 def test_thread_height_is_one_css_source_of_truth():
     body = _rule(THREAD)
 
-    assert "height:calc(100vh - 322px)!important" in body
-    assert "min-height:300px" in body
+    assert "height:calc(100vh - 205px)!important" in body
+    assert "min-height:420px" in body
     assert "flex:0 0 auto!important" in body
     assert "overflow-y:auto" in body
 
