@@ -162,3 +162,36 @@ def test_scale_ingredients_and_agent_tool():
     )
     assert "6,8 bungkus bumbu instan" in result.context
     assert "6,8 bungkus" in result.answer
+
+
+def test_followup_from_history_passes_assistant_history_to_output_gate():
+    from guardrails import systemone
+    from rag.answer import answer
+
+    seen_contexts = []
+
+    def fake_agent(question, **kwargs):
+        return agent.AgentResult(
+            answer="Iya, di Tumis sayuran dan tahu ada 1 tahu putih.",
+            recipes=(),
+            context="",
+            used_tools=False,
+        )
+
+    def fake_gate_out(q, a, ctx):
+        seen_contexts.append(ctx)
+        return systemone.Decision(systemone.Verdict.PASS, {}, "ok")
+
+    res = answer(
+        "emang disitu ada tahu?",
+        in_conversation=True,
+        history=[
+            {"role": "user", "content": "resep sayur"},
+            {"role": "assistant", "content": "2. Tumis sayuran dan tahu: 1 tahu putih, tauge."},
+        ],
+        agent_fn=fake_agent,
+        gate_in_fn=lambda q, *a, **k: systemone.Decision(systemone.Verdict.PASS, {}, "ok"),
+        gate_out_fn=fake_gate_out,
+    )
+    assert res.route == "pass"
+    assert "1 tahu putih" in seen_contexts[0]

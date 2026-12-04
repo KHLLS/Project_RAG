@@ -378,7 +378,16 @@ def answer(
                 Answer(chef.empty_reply(text), (), ROUTE_EMPTY, discovery=discovery),
                 started,
             )
-        context = agent_res.context or "Jawaban perkenalan atau klarifikasi tanpa klaim resep."
+        history_context = "\n\n".join(
+            (item.get("content") or "").strip()
+            for item in (history or ())
+            if item.get("role") == "assistant" and (item.get("content") or "").strip()
+        )
+        context = (
+            agent_res.context
+            or history_context
+            or "Jawaban perkenalan atau klarifikasi tanpa klaim resep."
+        )
         top_recipe_id = recipes[0].recipe_id if recipes else None
         is_multi_or_browse = len(recipes) != 1
         gate_out = _safe_gate(gate_out_fn, text, reply, context)
