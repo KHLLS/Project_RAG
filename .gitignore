@@ -7,3 +7,6 @@ __pycache__/
 .venv/
 AGENTS.md
 GLOSSARY.md
+docs/
+tests/
+evals/
